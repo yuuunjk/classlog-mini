@@ -680,6 +680,11 @@ html[data-theme="night"] .csv-fmt{color:#F1E3BF}
   .row-kind{font-size:10.5px}
   .hitok-btn{padding:5px 6px; font-size:11px}
   .doc-pill{padding:5px 6px; font-size:10.5px}
+  .arow{padding-left:8px; padding-right:8px}
+  .arow-top{gap:7px}
+  .arow-l2{padding-left:39px}
+  .arow-acts{gap:3px}
+  .arow-acts .arow-act{padding:5px 5px; font-size:10.5px}
   .kv-row .k{flex:0 0 74px; font-size:10.5px}
   .theme-grid{gap:6px}
   .bnav-btn{font-size:11px}
