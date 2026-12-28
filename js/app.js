@@ -1,5 +1,5 @@
 /* ============================================================
-   학급일지 미니 (classlog-mini) v1.0.0 — 앱 스크립트
+   미니 학급일지 (classlog-mini) v1.0.0 — 앱 스크립트
    · 학급일지(classlog)와 같은 데이터 구조(classlog.v2) · 같은 Apps Script 동기화 규약
      (action:"login" / "save" / "backupList" / "backupGet" · {action, authToken, data})
    · 화면 톤: 학급일지 THEMES 6색 파스텔 + 나이트(data-theme) 를 그대로 따라갑니다
@@ -733,6 +733,45 @@
 
   /* ---- v3.6.0 r19 — 경조사(가족상 · 결혼) 안내 문구 ---- */
   var EVENT_REASON_PRESETS = ["조부모상","외조부모상","부모상","증조부모상","외증조부모상","형제·자매상","형제·자매 결혼","결혼"];
+  /* ---- 2026-12-28 r4 — 자주 쓰는 사유 ⚙️ 편집 (학급일지와 같은 DB.settings.freqReasons 키) ----
+     · 경조사(결석+경조사) → abs_event · 결석(병결) → abs · 지각 → late · 조퇴 → early
+     · 저장한 목록은 같은 드라이브 백업 설정(freqReasons)에 실려 학급일지와 서로 따라와요 */
+  function reasonKey(){
+    return (wz.status === "abs" && wz.sub === "경조사") ? "abs_event" : wz.status;
+  }
+  function freqReasons(key){
+    var store = (DB.settings && DB.settings.freqReasons) || {};
+    if(Array.isArray(store[key])) return store[key].slice();
+    if(key === "abs_event") return EVENT_REASON_PRESETS.slice();
+    return (REASONS[key] || []).slice();
+  }
+  function saveFreqReasons(key, list){
+    DB.settings.freqReasons = DB.settings.freqReasons || {};
+    DB.settings.freqReasons[key] = list.slice();
+    save();
+  }
+  function addFreqReason(){
+    var inp = $("#wzAddInput");
+    var v = (inp && inp.value || "").replace(/\s+/g, " ").trim();
+    if(!v){ if(inp) inp.focus(); return; }
+    var key = reasonKey();
+    var list = freqReasons(key);
+    if(list.indexOf(v) >= 0){ toast("‘" + v + "’ 는 이미 있어요."); if(inp) inp.value = ""; return; }
+    list.push(v);
+    saveFreqReasons(key, list);
+    wz.reason = v; wz.reasonCustom = "";
+    if(inp) inp.value = "";
+    renderWizard();
+    toast("자주 쓰는 사유에 ‘" + v + "’ 를 더했어요.");
+  }
+  function removeFreqReason(name){
+    var key = reasonKey();
+    var list = freqReasons(key).filter(function(x){ return x !== name; });
+    saveFreqReasons(key, list);
+    if(wz.reason === name) wz.reason = "";
+    renderWizard();
+    toast("‘" + name + "’ 를 자주 쓰는 사유에서 지웠어요.");
+  }
   var EVENT_BEREAVE_RE = /(부모|조부모|외조부모|증조부모|외증조부모|형제|자매|가족|친족)상|장례|부고|별세|사망|조문/;
   var EVENT_MARRIAGE_RE = /결혼|혼인|혼례/;
   function eventReasonText(a){ return String((a && a.reason) || "").trim(); }
@@ -1200,7 +1239,7 @@
      출결 기록 위저드
      ============================================================ */
   var wz = { editing:false, origKey:"", origNo:0, origDocs:null, nos:[], date:TODAY_ISO, end:TODAY_ISO, multi:false,
-             status:"abs", sub:"", reason:"", reasonCustom:"", time:"",
+             status:"abs", sub:"", reason:"", reasonCustom:"", time:"", editMode:false,
              fieldKind:"전일체험", fStart:TODAY_ISO, fEnd:TODAY_ISO, fieldDays:1, fieldDest:"" };
 
   function openWizard(opts){
@@ -1209,7 +1248,7 @@
     wz.origKey = ""; wz.origNo = 0; wz.origDocs = null;
     wz.date = opts.date || TODAY_ISO; wz.end = wz.date; wz.multi = false;
     wz.nos = opts.no ? [Number(opts.no)] : [];
-    wz.status = "abs"; wz.sub = ""; wz.reason = ""; wz.reasonCustom = ""; wz.time = "";
+    wz.status = "abs"; wz.sub = ""; wz.reason = ""; wz.reasonCustom = ""; wz.time = ""; wz.editMode = false;
     wz.fieldKind = "전일체험"; wz.fStart = TODAY_ISO; wz.fEnd = TODAY_ISO; wz.fieldDest = "";
     if(opts.editing && opts.srcKey && opts.no){
       var rec = attMap(opts.srcKey).get(Number(opts.no));
@@ -1218,8 +1257,12 @@
         wz.date = opts.srcKey; wz.end = opts.srcKey;
         wz.status = rec.s === "absent" ? "abs" : rec.s;
         wz.sub = rec.sub || "";
-        wz.reason = REASONS[wz.status] && REASONS[wz.status].indexOf(rec.reason) >= 0 ? rec.reason : "";
-        wz.reasonCustom = (wz.reason ? "" : (rec.reason || ""));
+        /* r4 — 고칠 때도 사유 칩에 있으면 칩으로, 없으면 직접 입력칸에 그대로 보여요 */
+        if(wz.status === "field") wz.sub = "";
+        var recReason = rec.reason || "";
+        var inChips = !!recReason && wzReasonChips().indexOf(recReason) >= 0;
+        wz.reason = inChips ? recReason : "";
+        wz.reasonCustom = (recReason && !inChips) ? recReason : "";
         if(rec.time) wz.time = rec.time;
         if(wz.status === "field"){
           var pr = parseFieldRecord(rec);
@@ -1250,11 +1293,16 @@
     host.innerHTML = html;
   }
   function wzReasonChips(){
-    if(wz.sub === "경조사" && wz.status === "abs") return EVENT_REASON_PRESETS.slice();
-    if(wz.status === "abs" && wz.sub === "병결") return REASONS.abs.slice();
-    if(wz.status === "late") return REASONS.late.slice();
-    if(wz.status === "early") return REASONS.early.slice();
+    if(wz.sub === "경조사" && wz.status === "abs") return freqReasons("abs_event");
+    if(wz.status === "abs" && wz.sub === "병결") return freqReasons("abs");
+    if(wz.status === "late") return freqReasons("late");
+    if(wz.status === "early") return freqReasons("early");
     return [];
+  }
+  /* r4 — 사유 칩을 ⚙️ 편집(추가·삭제)할 수 있는 구분인지 */
+  function wzReasonEditable(){
+    if(wz.status === "abs") return wz.sub === "경조사" || wz.sub === "병결";
+    return wz.status === "late" || wz.status === "early";
   }
   function renderWizard(){
     renderWzStudents();
@@ -1272,10 +1320,25 @@
         return '<button class="wz-chip' + (wz.sub === s ? " on" : "") + '" type="button" data-wzsub="' + esc(s) + '">' + esc(s) + '</button>';
       }).join("");
       var rch = wzReasonChips();
+      var reditable = wzReasonEditable();
+      if(wz.editMode && !reditable) wz.editMode = false;
       $("#wzReasonChips").innerHTML = rch.map(function(r){
+        if(reditable && wz.editMode){
+          return '<span class="wz-chip wz-rchip' + (wz.reason === r ? " on" : "") + '" role="button" tabindex="0" data-wzreason="' + esc(r) + '" aria-pressed="' + (wz.reason === r) + '">' + esc(r) +
+            '<button class="wz-rdel" type="button" data-wzrdel="' + esc(r) + '" aria-label="' + esc(r) + ' 사유 지우기">×</button></span>';
+        }
         return '<button class="wz-chip' + (wz.reason === r ? " on" : "") + '" type="button" data-wzreason="' + esc(r) + '">' + esc(r) + '</button>';
       }).join("");
       $("#wzReasonChips").hidden = !rch.length;
+      var editBtn = $("#wzReasonEdit");
+      if(editBtn){
+        editBtn.hidden = !reditable;
+        editBtn.classList.toggle("on", !!wz.editMode);
+        editBtn.setAttribute("aria-pressed", wz.editMode ? "true" : "false");
+        editBtn.textContent = wz.editMode ? "⚙️ 편집 중" : "⚙️ 편집";
+      }
+      var addRow = $("#wzAddRow");
+      if(addRow) addRow.hidden = !(reditable && wz.editMode);
       $("#wzReasonCustom").placeholder = (wz.sub === "경조사" && wz.status === "abs") ? "사유 직접 입력 (예: 조부모상)" : "사유 직접 입력 (선택)";
       if(document.activeElement !== $("#wzReasonCustom")) $("#wzReasonCustom").value = wz.reasonCustom || "";
       if(document.activeElement !== $("#wzTime")) $("#wzTime").value = wz.time || "";
@@ -2272,7 +2335,7 @@
     if(Array.isArray(remInfo.roomTable) && remInfo.roomTable.length) DB.info.roomTable = clone(remInfo.roomTable);
     if(Array.isArray(remInfo.jeonTable) && remInfo.jeonTable.length) DB.info.jeonTable = clone(remInfo.jeonTable);
   }
-  function mergeSettings(rem){
+  function mergeSettings(rem, remoteNewer){
     if(!rem || typeof rem !== "object") return;
     DB.settings = DB.settings || {};
     /* 🎨 학급일지가 저장한 테마·밤 모드·학급 설정을 이 폰에도 */
@@ -2283,7 +2346,16 @@
       DB.settings.acad = clone(rem.acad);
       if(Array.isArray(rem.acad.days)) DB.settings.acad.days = rem.acad.days.filter(function(k){ return /^\d{4}-\d{2}-\d{2}$/.test(String(k || "")); });
     }
-    if(rem.freqReasons && typeof rem.freqReasons === "object") DB.settings.freqReasons = clone(rem.freqReasons);
+    /* r4 — ⚙️ 편집에서 바꾼 자주 쓰는 사유도 학급일지와 주고받아요 (더 나중에 저장된 백업 쪽을 따라요) */
+    if(rem.freqReasons && typeof rem.freqReasons === "object" && !Array.isArray(rem.freqReasons)){
+      DB.settings.freqReasons = DB.settings.freqReasons || {};
+      Object.keys(rem.freqReasons).forEach(function(k){
+        if(!/^(abs_event|abs|late|early|field)$/.test(k)) return;
+        var arr = rem.freqReasons[k];
+        if(!Array.isArray(arr)) return;
+        if(remoteNewer || !Array.isArray(DB.settings.freqReasons[k])) DB.settings.freqReasons[k] = arr.map(String);
+      });
+    }
     if(Number(rem.lockMin) > 0) DB.settings.lockMin = Number(rem.lockMin);
     if(Number(rem.backupMs) > 0) DB.settings.backupMs = Number(rem.backupMs);
     /* 잠금 비번·패턴·잠금 방식은 백업에 없고, 있어도 받지 않아요 */
@@ -2324,7 +2396,7 @@
     mergeMeetings(rem.meetings, remoteNewer);
     mergeNoticeTemplates(rem.noticeTemplates, replacing);
     mergeInfo(rem.info);
-    mergeSettings(rem.settings);
+    mergeSettings(rem.settings, remoteNewer);
     if(rem.meta && typeof rem.meta === "object" && rem.meta.calName) DB.meta.calName = rem.meta.calName;
     /* 이 앱이 직접 고치지 않는 나머지 최상위 항목(점검표·평가·누가기록·사진·예산·시간표 등)은
        백업 것을 그대로 지니고 다시 올려요 — 태블릿 기록이 사라지지 않게 */
@@ -2802,16 +2874,43 @@
       var del = e.target.closest("[data-wzdel]");
       if(del){ wz.nos = wz.nos.filter(function(n){ return Number(n) !== Number(del.dataset.wzdel); }); renderWzStudents(); return; }
       if(e.target.closest("#wzAddStu")){ openPicker({ multi:true, selected: wz.nos, title:"학생 고르기 (여러 명)", onPick:function(nos){ wz.nos = nos.slice(); renderWzStudents(); } }); return; }
+      /* r4 — 사유 칩 ⚙️ 편집: × 삭제 · + 추가 */
+      var rd = e.target.closest("[data-wzrdel]");
+      if(rd){ e.stopPropagation(); removeFreqReason(rd.dataset.wzrdel); return; }
+      if(e.target.closest("#wzReasonEdit")){
+        wz.editMode = !wz.editMode;
+        renderWizard();
+        if(wz.editMode && $("#wzAddInput")) setTimeout(function(){ $("#wzAddInput").focus(); }, 40);
+        return;
+      }
+      if(e.target.closest("#wzAddBtn")){ addFreqReason(); return; }
       var sb = e.target.closest("[data-wzsub]");
-      if(sb){ wz.sub = sb.dataset.wzsub; wz.reason = ""; wz.reasonCustom = ""; renderWizard(); return; }
+      if(sb){ wz.sub = sb.dataset.wzsub; wz.reason = ""; wz.reasonCustom = ""; wz.editMode = false; renderWizard(); return; }
       var rb = e.target.closest("[data-wzreason]");
-      if(rb){ wz.reason = (wz.reason === rb.dataset.wzreason) ? "" : rb.dataset.wzreason; if(wz.reason) wz.reasonCustom = ""; renderWizard(); return; }
+      if(rb){ wz.reason = (wz.reason === rb.dataset.wzreason) ? "" : rb.dataset.wzreason; wz.reasonCustom = ""; renderWizard(); return; }
       var fk = e.target.closest("[data-fk]");
       if(fk){ wz.fieldKind = fk.dataset.fk; renderWizard(); return; }
       var st = e.target.closest("#wzStatus [data-s]");
-      if(st && st.dataset.s !== wz.status){ wz.status = st.dataset.s; wz.sub = ""; wz.reason = ""; wz.reasonCustom = ""; renderWizard(); return; }
+      if(st && st.dataset.s !== wz.status){ wz.status = st.dataset.s; wz.sub = ""; wz.reason = ""; wz.reasonCustom = ""; wz.editMode = false; renderWizard(); return; }
     });
-    $("#wzReasonCustom").addEventListener("input", function(){ wz.reasonCustom = this.value; if(this.value.trim()) wz.reason = ""; });
+    $("#wzReasonChips").addEventListener("keydown", function(e){
+      if(e.key !== "Enter" && e.key !== " ") return;
+      var rb = e.target.closest("[data-wzreason]"); if(!rb) return;
+      e.preventDefault();
+      wz.reason = (wz.reason === rb.dataset.wzreason) ? "" : rb.dataset.wzreason;
+      wz.reasonCustom = "";
+      renderWizard();
+    });
+    $("#wzAddInput").addEventListener("keydown", function(e){
+      if(e.key === "Enter"){ e.preventDefault(); addFreqReason(); }
+    });
+    $("#wzReasonCustom").addEventListener("input", function(){
+      wz.reasonCustom = this.value;
+      if(this.value.trim()){
+        wz.reason = "";
+        $$("#wzReasonChips .wz-chip.on").forEach(function(el){ el.classList.remove("on"); el.setAttribute("aria-pressed", "false"); });
+      }
+    });
     $("#wzTime").addEventListener("input", function(){ wz.time = this.value; });
     $("#wzDate").addEventListener("change", function(){ wz.date = this.value || TODAY_ISO; if(!wz.end || wz.end < wz.date) wz.end = wz.date; if(wz.status === "field"){ wz.fStart = wz.date; if(wz.fEnd < wz.fStart) wz.fEnd = wz.fStart; } renderWizard(); });
     $("#wzEnd").addEventListener("change", function(){ wz.end = this.value || wz.date; renderWizard(); });

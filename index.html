@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>학급일지 미니</title>
+<title>미니 학급일지</title>
 <meta name="description" content="선생님을 위한 폰 경량 학급일지 — 출결·상담·할일·안내 문구를 한 손으로, 태블릿 학급일지와 함께.">
 <meta name="theme-color" content="#FFFCF3">
 <link rel="manifest" href="manifest.json">
@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="학급일지 미니">
+<meta name="apple-mobile-web-app-title" content="미니 학급일지">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <script>
 /* 테마 FOUC 방지 — 앱 스타일보다 먼저 저장된 테마·나이트 모드를 읽어 html[data-theme] 를 정해요
@@ -26,15 +26,15 @@
   }catch(e){}
 })();
 </script>
-<link rel="stylesheet" href="css/styles.css?v=1.0.0-r3">
-<link rel="stylesheet" href="css/lock.css?v=1.0.0-r3">
+<link rel="stylesheet" href="css/styles.css?v=1.0.0-r4">
+<link rel="stylesheet" href="css/lock.css?v=1.0.0-r4">
 </head>
 <body>
 <div class="phone" id="phone">
 
   <header class="app-head">
     <div class="brand">
-      <div class="brand-line"><h1>학급일지</h1><span class="class-badge" id="classBadge">6학년 3반</span></div>
+      <div class="brand-line"><h1>미니 학급일지</h1><span class="class-badge" id="classBadge">6학년 3반</span></div>
       <p class="head-sub"><span id="headDate">—</span><span class="dotsep">·</span><span class="live off" id="syncLive"><i></i><span id="syncLiveTx">이 기기에만 저장</span></span></p>
     </div>
     <div class="head-r">
@@ -239,9 +239,13 @@
             </div>
           </div>
           <div class="wz-sec" id="wzSubSec">
-            <div class="wz-lbl"><span>3</span>세부 · 사유</div>
+            <div class="wz-lbl"><span>3</span>세부 · 사유 <button class="wz-edit-btn" id="wzReasonEdit" type="button" aria-pressed="false" hidden>⚙️ 편집</button></div>
             <div class="wz-chips" id="wzSubChips"></div>
             <div class="wz-chips" id="wzReasonChips"></div>
+            <div class="wz-addrow" id="wzAddRow" hidden>
+              <input class="tinp" id="wzAddInput" type="text" maxlength="15" placeholder="자주 쓰는 사유 추가" aria-label="자주 쓰는 사유 추가" autocomplete="off">
+              <button class="wz-addbtn" id="wzAddBtn" type="button">+ 추가</button>
+            </div>
             <input class="tinp" id="wzReasonCustom" type="text" maxlength="60" placeholder="사유 직접 입력 (선택)" autocomplete="off">
           </div>
           <div class="wz-sec" id="wzFieldSec" hidden>
@@ -452,7 +456,7 @@
           <p class="st-note">예시 학급(2 하늘 · 5 민준 · 9 서아 · 11 지우 · 14 도윤)은 모두 가상의 더미예요.</p>
           <div class="st-sec-title">🔄 앱</div>
           <div class="st-btns"><button class="btn-ghost-sm" id="btnWebReload" type="button">🔄 웹앱 새로고침</button></div>
-          <p class="st-note" id="stVersion">학급일지 미니 v1.0.0 · 오프라인 캐시 classlog-mini-v1.0.0-r3</p>
+          <p class="st-note" id="stVersion">미니 학급일지 v1.0.0 · 오프라인 캐시 classlog-mini-v1.0.0-r4</p>
         </div>
       </div>
     </div>
@@ -506,10 +510,10 @@
 <div class="app-lock-overlay clk-scene" id="appLock" hidden>
 
   <!-- 왼쪽: 웰컴 패널 -->
-  <section class="clk-welcome" aria-label="학급일지 미니">
+  <section class="clk-welcome" aria-label="미니 학급일지">
     <div class="clk-brand">
       <div class="clk-logo" aria-hidden="true"><span id="appLockLogoTile">6-2</span></div>
-      <h1>학급일지 미니 <i class="d1"></i><i class="d2"></i><i class="d3"></i></h1>
+      <h1>미니 학급일지 <i class="d1"></i><i class="d2"></i><i class="d3"></i></h1>
     </div>
     <div class="clk-brand-sub" id="appLockBrandSub">2026학년도 · 선생님의 교무수첩</div>
 
@@ -692,13 +696,13 @@
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.6 7.2V5.4a3.4 3.4 0 0 1 6.8 0v1.8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><rect x="2.6" y="7" width="10.8" height="7.2" rx="2.6" fill="currentColor"/><circle cx="8" cy="10.4" r="1.3" fill="var(--clk-butter-soft)"/><rect x="7.3" y="10.8" width="1.4" height="2.2" rx=".7" fill="var(--clk-butter-soft)"/></svg>
         선생님 잠금
       </span>
-      <h2>학급일지 미니를 열어 주세요</h2>
-      <p>우리 반 기록은 잠금으로 안전하게 보관돼요.<br>비밀번호나 패턴으로 학급일지 미니가 열려요.</p>
+      <h2>미니 학급일지를 열어 주세요</h2>
+      <p>우리 반 기록은 잠금으로 안전하게 보관돼요.<br>비밀번호나 패턴으로 미니 학급일지가 열려요.</p>
     </div>
   </section>
 
   <!-- 오른쪽: 파스텔 옐로우 / 우드 프레임 스텔스 키패드 -->
-  <section class="clk-studio" aria-label="학급일지 미니 잠금 입력">
+  <section class="clk-studio" aria-label="미니 학급일지 잠금 입력">
     <div class="clk-wood">
       <div class="clk-panel" id="appLockCard">
         <span id="appLockClassTitle" hidden></span>
@@ -770,6 +774,6 @@
 </div>
 
 
-<script src="js/app.js?v=1.0.0-r3"></script>
+<script src="js/app.js?v=1.0.0-r4"></script>
 </body>
 </html>

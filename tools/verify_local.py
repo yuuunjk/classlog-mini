@@ -182,14 +182,14 @@ def main():
         # ---------- A. 정적 산출물 ----------
         mf = json.load(open(os.path.join(ROOT, "manifest.json"), encoding="utf-8"))
         check("manifest: orientation 없음", "orientation" not in mf)
-        check("manifest: 이름/표시", mf.get("name") == "학급일지 미니" and mf.get("short_name") == "학급일지 미니" and mf.get("display") == "standalone")
+        check("manifest: 이름/표시", mf.get("name") == "미니 학급일지" and mf.get("short_name") == "미니 학급일지" and mf.get("display") == "standalone")
         check("manifest: start_url/scope", mf.get("start_url") == "./" and mf.get("scope") == "./")
         sizes = {(i.get("sizes"), i.get("purpose", "any")) for i in mf.get("icons", [])}
         check("manifest: 아이콘 192/512/maskable", ("192x192", "any") in sizes and ("512x512", "any") in sizes and ("512x512", "maskable") in sizes, sizes)
         for i in mf.get("icons", []):
             check("manifest: 아이콘 파일 " + i["src"], os.path.exists(os.path.join(ROOT, i["src"].lstrip("./"))))
         sw = open(os.path.join(ROOT, "sw.js"), encoding="utf-8").read()
-        check("sw.js: 캐시 classlog-mini-v1.0.0-r3", 'var CACHE = "classlog-mini-v1.0.0-r3"' in sw)
+        check("sw.js: 캐시 classlog-mini-v1.0.0-r4", 'var CACHE = "classlog-mini-v1.0.0-r4"' in sw)
         for a in ["./index.html", "./manifest.json", "./css/styles.css", "./css/lock.css", "./js/app.js", "./fonts/busanM.woff2", "./fonts/busanB.woff2", "./icons/icon-192.png", "./icons/icon-512.png"]:
             check("sw.js 자산 존재 " + a, a in sw and os.path.exists(os.path.join(ROOT, a.lstrip("./"))))
         src_img = Image.open(os.path.join(ROOT, "tools", "icon_source_opt2.png")).convert("RGB").resize((512, 512), Image.LANCZOS)
@@ -1121,11 +1121,11 @@ def main():
             reg = p5.evaluate("navigator.serviceWorker.ready.then(r => ({scope: r.scope, active: !!r.active, cache: r.active && r.active.scriptURL}))")
             check("SW: 등록·활성화", bool(reg.get("active")), reg)
             keys = p5.evaluate("caches.keys()")
-            check("SW: 캐시 이름 classlog-mini-v1.0.0-r3", "classlog-mini-v1.0.0-r3" in keys, keys)
+            check("SW: 캐시 이름 classlog-mini-v1.0.0-r4", "classlog-mini-v1.0.0-r4" in keys, keys)
             ctx5.set_offline(True)
             p5.reload(wait_until="domcontentloaded")
             p5.wait_for_timeout(600)
-            ok5 = p5.evaluate("!!document.getElementById('appLock') && document.title === '학급일지 미니'")
+            ok5 = p5.evaluate("!!document.getElementById('appLock') && document.title === '미니 학급일지'")
             check("SW: 오프라인에서도 열림", ok5)
             ctx5.set_offline(False)
             ctx5.close()
