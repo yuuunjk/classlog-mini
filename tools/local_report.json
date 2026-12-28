@@ -1,0 +1,291 @@
+{
+ "checks": {},
+ "screens": {
+  "att_412": {
+   "docW": 412,
+   "innerW": 412,
+   "phoneL": 0,
+   "phoneR": 412,
+   "screen": "att",
+   "over": [],
+   "scrollers": [
+    {
+     "cls": "topics",
+     "r": 0,
+     "cw": 0,
+     "sw": 0,
+     "pr": 412
+    },
+    {
+     "cls": "stu-chips",
+     "r": 0,
+     "cw": 0,
+     "sw": 0,
+     "pr": 412
+    }
+   ],
+   "clipped": [],
+   "stage": {
+    "ch": 782,
+    "sh": 782
+   },
+   "navLabels": [
+    "👥출결",
+    "💬상담",
+    "📝할일·메모",
+    "📋조회·문구"
+   ]
+  },
+  "counsel_412": {
+   "docW": 412,
+   "innerW": 412,
+   "phoneL": 0,
+   "phoneR": 412,
+   "screen": "counsel",
+   "over": [],
+   "scrollers": [
+    {
+     "cls": "topics",
+     "r": 383,
+     "cw": 354,
+     "sw": 355,
+     "pr": 412
+    },
+    {
+     "cls": "stu-chips",
+     "r": 0,
+     "cw": 0,
+     "sw": 0,
+     "pr": 412
+    }
+   ],
+   "clipped": [],
+   "stage": {
+    "ch": 782,
+    "sh": 782
+   },
+   "navLabels": [
+    "👥출결",
+    "💬상담",
+    "📝할일·메모",
+    "📋조회·문구"
+   ]
+  },
+  "todo_412": {
+   "docW": 412,
+   "innerW": 412,
+   "phoneL": 0,
+   "phoneR": 412,
+   "screen": "todo",
+   "over": [],
+   "scrollers": [
+    {
+     "cls": "topics",
+     "r": 0,
+     "cw": 0,
+     "sw": 0,
+     "pr": 412
+    },
+    {
+     "cls": "stu-chips",
+     "r": 0,
+     "cw": 0,
+     "sw": 0,
+     "pr": 412
+    }
+   ],
+   "clipped": [],
+   "stage": {
+    "ch": 782,
+    "sh": 782
+   },
+   "navLabels": [
+    "👥출결",
+    "💬상담",
+    "📝할일·메모",
+    "📋조회·문구"
+   ]
+  },
+  "tools_412": {
+   "docW": 412,
+   "innerW": 412,
+   "phoneL": 0,
+   "phoneR": 412,
+   "screen": "tools",
+   "over": [],
+   "scrollers": [
+    {
+     "cls": "topics",
+     "r": 0,
+     "cw": 0,
+     "sw": 0,
+     "pr": 412
+    },
+    {
+     "cls": "stu-chips",
+     "r": 383,
+     "cw": 354,
+     "sw": 354,
+     "pr": 412
+    }
+   ],
+   "clipped": [],
+   "stage": {
+    "ch": 782,
+    "sh": 782
+   },
+   "navLabels": [
+    "👥출결",
+    "💬상담",
+    "📝할일·메모",
+    "📋조회·문구"
+   ]
+  },
+  "att_360": {
+   "docW": 360,
+   "innerW": 360,
+   "phoneL": 0,
+   "phoneR": 360,
+   "screen": "att",
+   "over": [],
+   "scrollers": [
+    {
+     "cls": "topics",
+     "r": 0,
+     "cw": 0,
+     "sw": 0,
+     "pr": 360
+    },
+    {
+     "cls": "stu-chips",
+     "r": 0,
+     "cw": 0,
+     "sw": 0,
+     "pr": 360
+    }
+   ],
+   "clipped": [],
+   "stage": {
+    "ch": 669,
+    "sh": 727
+   },
+   "navLabels": [
+    "👥출결",
+    "💬상담",
+    "📝할일·메모",
+    "📋조회·문구"
+   ]
+  },
+  "counsel_360": {
+   "docW": 360,
+   "innerW": 360,
+   "phoneL": 0,
+   "phoneR": 360,
+   "screen": "counsel",
+   "over": [],
+   "scrollers": [
+    {
+     "cls": "topics",
+     "r": 338,
+     "cw": 316,
+     "sw": 355,
+     "pr": 360
+    },
+    {
+     "cls": "stu-chips",
+     "r": 0,
+     "cw": 0,
+     "sw": 0,
+     "pr": 360
+    }
+   ],
+   "clipped": [],
+   "stage": {
+    "ch": 669,
+    "sh": 752
+   },
+   "navLabels": [
+    "👥출결",
+    "💬상담",
+    "📝할일·메모",
+    "📋조회·문구"
+   ]
+  },
+  "todo_360": {
+   "docW": 360,
+   "innerW": 360,
+   "phoneL": 0,
+   "phoneR": 360,
+   "screen": "todo",
+   "over": [],
+   "scrollers": [
+    {
+     "cls": "topics",
+     "r": 0,
+     "cw": 0,
+     "sw": 0,
+     "pr": 360
+    },
+    {
+     "cls": "stu-chips",
+     "r": 0,
+     "cw": 0,
+     "sw": 0,
+     "pr": 360
+    }
+   ],
+   "clipped": [],
+   "stage": {
+    "ch": 669,
+    "sh": 761
+   },
+   "navLabels": [
+    "👥출결",
+    "💬상담",
+    "📝할일·메모",
+    "📋조회·문구"
+   ]
+  },
+  "tools_360": {
+   "docW": 360,
+   "innerW": 360,
+   "phoneL": 0,
+   "phoneR": 360,
+   "screen": "tools",
+   "over": [],
+   "scrollers": [
+    {
+     "cls": "topics",
+     "r": 0,
+     "cw": 0,
+     "sw": 0,
+     "pr": 360
+    },
+    {
+     "cls": "stu-chips",
+     "r": 338,
+     "cw": 316,
+     "sw": 316,
+     "pr": 360
+    }
+   ],
+   "clipped": [],
+   "stage": {
+    "ch": 669,
+    "sh": 769
+   },
+   "navLabels": [
+    "👥출결",
+    "💬상담",
+    "📝할일·메모",
+    "📋조회·문구"
+   ]
+  }
+ },
+ "summary": {
+  "pass": 207,
+  "fail": 0,
+  "fails": [],
+  "notes": []
+ }
+}
