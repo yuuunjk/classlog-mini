@@ -144,7 +144,7 @@ i{font-style:normal}
 
 /* ---------- phone frame ---------- */
 .phone{
-  position:relative; width:100%; max-width:430px; height:100vh; height:100dvh;
+  position:relative; width:100%; max-width:430px; height:100vh; height:100dvh; min-height:100dvh;
   overflow:hidden; display:flex; flex-direction:column;
   background:
     radial-gradient(520px 380px at 100% -6%, var(--glow-a) 0%, rgba(255,255,255,0) 64%),
@@ -159,7 +159,7 @@ i{font-style:normal}
 html[data-theme="night"] .phone::before{opacity:.35}
 
 /* ---------- header ---------- */
-.app-head{position:relative; z-index:3; flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:13px 16px 7px}
+.app-head{position:relative; z-index:3; flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:calc(13px + env(safe-area-inset-top, 0px)) 16px 7px}
 .brand{min-width:0}
 .brand-line{display:flex; align-items:center; gap:7px; min-width:0}
 .brand-line h1{margin:0; font-size:19px; font-weight:700; letter-spacing:-.04em; line-height:1.15; white-space:nowrap}
@@ -182,7 +182,7 @@ html[data-theme="night"] .phone::before{opacity:.35}
 .btn-soft:active{transform:translateY(1px)}
 
 /* ---------- stage & cards ---------- */
-.stage{position:relative; z-index:2; flex:1 1 auto; min-height:0; overflow-y:auto; overflow-x:hidden; padding:4px 14px 10px; scrollbar-width:none; -webkit-overflow-scrolling:touch}
+.stage{position:relative; z-index:2; flex:1 1 auto; min-height:0; overflow-y:auto; overflow-x:hidden; padding:4px 14px calc(14px + env(safe-area-inset-bottom, 0px)); overscroll-behavior:contain; scrollbar-width:none; -webkit-overflow-scrolling:touch}
 .stage::-webkit-scrollbar{display:none}
 .screen{display:none; flex-direction:column; gap:12px; padding-bottom:4px}
 .screen.on{display:flex}
@@ -246,10 +246,11 @@ html[data-theme="night"] .btn-att{color:#F6E3B4}
 .btn-att .plus{display:grid; place-items:center; width:21px; height:21px; border-radius:50%; background:var(--card); border:1px solid var(--accent-line); font-size:14px; font-weight:700; color:var(--amber-deep); line-height:1}
 .btn-att .sub{font-size:11px; font-weight:500; color:var(--accent-deep); margin-left:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 .btn-att .chev{margin-left:auto; font-size:18px; font-weight:700; color:var(--accent-deep); line-height:1}
-.att-hint{margin:8px 0 0; font-size:11.5px; font-weight:500; color:var(--ink-3); text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 
 .att-rows{list-style:none; margin:0; padding:0; display:flex; flex-direction:column}
 .att-row{display:grid; grid-template-columns:36px minmax(0,1fr) auto; align-items:center; gap:9px; padding:13px 0; border-top:1px dashed var(--row-line)}
+.att-row.has-acts{grid-template-columns:36px minmax(0,1fr); align-items:start}
+.att-row.has-acts .row-acts{grid-column:1 / -1; display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding-left:45px; margin-top:-4px}
 .att-row:first-child{border-top:0; padding-top:2px}
 .att-row.spanrow{border-top:0; padding-top:0; padding-bottom:6px}
 .att-badge{width:36px; height:36px; border-radius:12px; display:grid; place-items:center; font-size:11.5px; font-weight:700; letter-spacing:-.04em; border:1px solid transparent; white-space:nowrap}
@@ -465,7 +466,7 @@ html[data-theme="night"] .kv-row .v em{color:#9CC4EE; background:#25374B; border
 /* ---------- bottom 4-tab nav ---------- */
 .bnav{
   position:relative; z-index:5; flex:0 0 auto; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:2px;
-  margin:0 10px 10px; margin-bottom:calc(10px + env(safe-area-inset-bottom, 0px)); padding:6px; background:var(--card); border:1px solid var(--line); border-radius:22px;
+  margin:0 10px 8px; margin-bottom:calc(8px + env(safe-area-inset-bottom, 0px)); padding:6px; background:var(--card); border:1px solid var(--line); border-radius:22px;
   box-shadow:0 -4px 18px rgba(var(--shadow-rgb),.13), 0 2px 6px rgba(var(--shadow-rgb),.06);
 }
 .bnav-btn{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; padding:7px 2px 6px; border:0; background:transparent; border-radius:16px; color:var(--ink-3); font-size:11.5px; font-weight:700; letter-spacing:-.03em; white-space:nowrap}
@@ -622,6 +623,39 @@ html[data-theme="night"] .csv-fmt{color:#F1E3BF}
 .st-chip.warn{color:var(--amber-deep); background:var(--chip-bg); border-color:var(--chip-line)}
 .st-sec-title{font-size:12px; font-weight:700; color:var(--ink-2); display:flex; align-items:center; gap:5px; margin:2px 0 0}
 .st-btns{display:flex; flex-wrap:wrap; gap:6px}
+
+/* ============================================================
+   2026-12-28 — 🪄 S25 울트라 맞춤 · 3×3 패턴 등록(설정)
+   ============================================================ */
+.confirm-card.pat-card{max-width:332px; padding:16px 16px 12px; text-align:center}
+.pat-step{margin:6px 0 0 !important; font-size:12px !important; font-weight:700 !important; color:var(--ink-2) !important; line-height:1.4}
+.confirm-card .pat-box{
+  position:relative; width:236px; height:236px; margin:10px auto 0; border-radius:28px;
+  background:radial-gradient(circle at 50% 42%, var(--clk-pat-a, #F8ECCB) 0%, var(--clk-pat-b, #EFD9A6) 72%, var(--clk-pat-b, #EFD9A6) 100%);
+  box-shadow:inset 0 0 0 2px var(--clk-pat-ring, #EBD9A5), 0 6px 16px -8px rgba(120,90,40,.22);
+  touch-action:none; cursor:pointer; user-select:none; -webkit-user-select:none;
+}
+.confirm-card .pat-box svg.pat-svg{position:absolute; inset:0; width:100%; height:100%; pointer-events:none}
+.confirm-card .pat-box .pat-grid{position:relative; z-index:2; width:100%; height:100%; display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(3,1fr)}
+.confirm-card .pat-box .pat-dot{display:flex; align-items:center; justify-content:center}
+.confirm-card .pat-box .pat-dot span{display:block; width:22px; height:22px; border-radius:50%; background:var(--clk-pdot-bg, #FFFDF6); box-shadow:inset 0 0 0 3px var(--clk-pdot-ring, #E6D2A0), 0 3px 6px rgba(120,90,40,.16); pointer-events:none}
+.confirm-card .pat-box .pat-dot.on span{width:30px; height:30px; background:radial-gradient(circle at 35% 30%, var(--clk-dot-on-a, #FCEAA8), var(--clk-dot-on-b, #F5DA7C) 60%, var(--clk-dot-on-c, #DFB852)); box-shadow:inset 0 -2px 0 rgba(120,70,10,.22), 0 4px 10px var(--clk-dot-shadow, rgba(150,110,30,.3))}
+.pat-err{min-height:18px; margin:8px 0 0 !important; font-size:12px !important; font-weight:700 !important; color:var(--abs-ink) !important}
+
+/* 짧은 화면(S25 울트라 실뷰포트 412×780~ · 브라우저 주소창·툴바 포함)에서도 숨 쉬는 여백 유지 */
+@media (max-height:820px){
+  .app-head{padding-top:calc(10px + env(safe-area-inset-top, 0px)); padding-bottom:5px}
+  .stage{padding-top:2px}
+  .screen{gap:10px}
+  .toast{bottom:82px}
+}
+/* 아주 납작한 가로(접힌 분할 화면 등) */
+@media (max-height:600px) and (orientation:landscape){
+  .app-head{padding-top:calc(7px + env(safe-area-inset-top, 0px)); padding-bottom:4px}
+  .bnav{padding:4px}
+  .bnav-btn{padding:4px 2px; flex-direction:row; gap:5px}
+  .bnav-btn .bi{font-size:15px}
+}
 
 /* 360px 소형 폰 보정 */
 @media (max-width:380px){

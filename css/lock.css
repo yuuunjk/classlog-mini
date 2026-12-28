@@ -311,7 +311,7 @@ html[data-theme="night"] #appLock::before{background-image:radial-gradient(rgba(
 #appLock .pat-box svg.pat-svg{position:absolute; inset:0; width:100%; height:100%; pointer-events:none;}
 #appLock .pat-grid{position:relative; z-index:2; width:100%; height:100%; display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(3,1fr);}
 .patdot{display:flex; align-items:center; justify-content:center; justify-content:safe center;}
-#appLock .pat-dot span{width:26px; height:26px; border-radius:50%; background:var(--clk-pdot-bg); box-shadow:inset 0 0 0 3px var(--clk-pdot-ring), 0 3px 6px rgba(120,90,40,.16); pointer-events:none;}
+#appLock .pat-dot span{display:block; width:26px; height:26px; border-radius:50%; background:var(--clk-pdot-bg); box-shadow:inset 0 0 0 3px var(--clk-pdot-ring), 0 3px 6px rgba(120,90,40,.16); pointer-events:none;}
 #appLock .pat-dot.on span{width:34px; height:34px; background:radial-gradient(circle at 35% 30%, var(--clk-dot-on-a), var(--clk-dot-on-b) 60%, var(--clk-dot-on-c)); box-shadow:inset 0 -2px 0 rgba(120,70,10,.22), 0 4px 10px var(--clk-dot-shadow);}
 .clk-patint{margin-top:10px; font-size:13px; font-weight:500; color:var(--clk-muted);}
 
@@ -425,3 +425,26 @@ html[data-theme="night"] #appLock::before{background-image:radial-gradient(rgba(
   font-family:inherit; font-size:12.5px; font-weight:700; color:var(--clk-ink-2); cursor:pointer;}
 #appLock .app-lock-setup button:hover{background:var(--clk-soft-a);}
 
+
+/* ================= 2026-12-28 — 🪄 S25 울트라 실뷰포트(412×780~840) 한 화면 잠금 =================
+   주소창·툴바를 뺀 높이에서도 비번 키패드·패턴판·풋터가 스크롤 없이 다 보이도록 삽화·문구를 접어요 */
+@media (max-width:600px) and (max-height:880px){
+  #appLock{gap:8px; padding:12px 14px calc(12px + env(safe-area-inset-bottom, 0px));}
+  #appLock .clk-art{display:none;}
+  #appLock .clk-copy{margin-top:0;}
+  #appLock .clk-copy h2{font-size:19px; margin-top:4px;}
+  #appLock .clk-copy p{font-size:11.5px; line-height:1.45; margin-top:2px;}
+  .clk-wood{padding:6px; border-radius:32px;}
+  .clk-panel{padding:11px 14px 9px; border-radius:27px;}
+  .clk-emblem{width:40px; height:40px;}
+  .clk-panel h2{font-size:20px; margin-top:4px;}
+  .clk-tabs{margin-top:7px;}
+  .clk-dots{margin-top:8px; height:20px;}
+  .clk-pad{margin-top:8px; gap:6px 7px;}
+  .clk-key{height:46px; font-size:21px; border-radius:15px;}
+  .clk-emblem svg{width:19px; height:19px;}
+  .clk-err{margin-top:1px; min-height:16px; font-size:12.5px;}
+  #appLock .pat-box{width:228px; height:228px;}
+  .clk-patint{margin-top:6px; font-size:12px;}
+  #appLock .pat-empty-note{margin-top:5px; font-size:12px;}
+}

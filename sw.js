@@ -1,10 +1,11 @@
-/* 학급일지 미니 (classlog-mini) service worker — v1.0.0 */
-/* · 오프라인 캐시: classlog-mini-v1.0.0
+/* 학급일지 미니 (classlog-mini) service worker — v1.0.0 r1
+   · 오프라인 캐시: classlog-mini-v1.0.0-r1
    · student/CSV 민감 정보는 앱 localStorage 에만 있고, 여기 캐시에는 정적 파일만 담아요
    · 캐시 정리는 classlog-mini-* 만 (같은 주소의 다른 앱 캐시는 건드리지 않아요) */
-var CACHE = "classlog-mini-v1.0.0";
+var CACHE = "classlog-mini-v1.0.0-r1";
 var ASSETS = [
   "./", "./index.html", "./manifest.json",
+  "./css/styles.css?v=1.0.0-r1", "./css/lock.css?v=1.0.0-r1", "./js/app.js?v=1.0.0-r1",
   "./css/styles.css", "./css/lock.css", "./js/app.js",
   "./fonts/busanL.woff2", "./fonts/busanM.woff2", "./fonts/busanB.woff2",
   "./icons/icon-180.png", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-512-maskable.png"

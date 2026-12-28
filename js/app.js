@@ -131,7 +131,8 @@
      DB · 예시 데이터 (모두 가상의 더미)
      ============================================================ */
   function defaultSettings(){
-    return { pw:"1234", appLock:true, unlockMode:"pin", lockMin:5, backupMs:3600000, lastBackup:0,
+    /* 2026-12-28 — 잠금은 비번·패턴 둘 다 (학급일지와 같은 기록 방식 · 잠금 설정은 기기에만 저장) */
+    return { pw:"1234", pattern:"", appLock:true, unlockMode:"both", lockMin:5, backupMs:3600000, lastBackup:0,
              theme:"yellow", nightMode:false, acad:{}, freqReasons:{} };
   }
   function blankDay(){
@@ -274,7 +275,10 @@
     db.noticeTemplates = db.noticeTemplates.filter(Boolean).map(normNoticeTpl);
     db.settings = Object.assign(defaultSettings(), (db.settings && typeof db.settings === "object") ? db.settings : {});
     if(!/^(yellow|pink|lavender|blue|beige|gray)$/.test(String(db.settings.theme || ""))) db.settings.theme = "yellow";
-    db.settings.unlockMode = "pin";                 /* 미니는 숫자 비번 잠금만 */
+    /* 2026-12-28 — 비밀번호 | 패턴 둘 다 지원 (학급일지와 같은 unlockMode · pattern · 이 기기에만 저장) */
+    if(db.settings.unlockMode !== "pin" && db.settings.unlockMode !== "pattern" && db.settings.unlockMode !== "both") db.settings.unlockMode = "both";
+    db.settings.pattern = String(db.settings.pattern == null ? "" : db.settings.pattern).replace(/[^0-8]/g, "").slice(0, 9);
+    if(db.settings.pattern.length < 4) db.settings.pattern = "";
     if(!/^\d{4,8}$/.test(String(db.settings.pw || ""))) db.settings.pw = "1234";
     if(typeof db.settings.appLock !== "boolean") db.settings.appLock = true;
     if(!(Number(db.settings.lockMin) > 0)) db.settings.lockMin = 5;
@@ -294,13 +298,22 @@
     if(!db || db.v !== 2) db = buildDemo();
     return normalizeDB(db);
   }
+  /* 2026-12-28 — 실시간 양방향 동기화 상태
+     · 저장하면 1초 뒤 조용히 자동 업로드(디바운스) · 열려 있는 동안 12초마다 최신 백업 확인(폴링)
+     · 다른 앱 갔다 돌아오거나 화면을 켜면(visibilitychange·focus·online) 바로 한 번 */
+  var CLOUD_PUSH_DEBOUNCE = 1000;
+  var CLOUD_POLL_MS = 12000;
+  var CLOUD_REMOTE_FULL_MS = 60000;      /* 파일 지문이 그대로여도 60초에 한 번은 전체 확인 */
   var cloudBusy = false, cloudDirty = false, lastAutoPullAt = 0;
+  var cloudPushTimer = null, cloudPollBusy = false, cloudFreshDone = false;
+  var lastRemoteFp = "", lastRemoteCheckedAt = 0;
+  var pendingRemote = null, pendingRemoteTimer = null;
   function save(opts){
     var noSync = !!(opts && opts.noSync);
     DB.meta = DB.meta || {};
     if(!noSync && DB.mode === "mine") DB.meta.syncRev = Date.now();
     try{ localStorage.setItem(STORE_KEY, JSON.stringify(DB)); }catch(e){ toast("저장 공간이 부족해 저장하지 못했어요"); }
-    if(!noSync && DB.mode === "mine") cloudDirty = true;
+    if(!noSync && DB.mode === "mine"){ cloudDirty = true; scheduleCloudPush(); }
     renderSyncBadge();
   }
 
@@ -1003,13 +1016,22 @@
     var miss = isDocMissing(a);
     return '<button class="doc-pill' + (miss ? "" : " ok") + '" type="button" data-doctog="' + esc(srcKey) + '|' + no + '|' + esc(a._date || srcKey) + '" title="눌러서 서류 제출 여부 바꾸기">' + (miss ? "📎 " + docWord(a) + " 미제출" : "✓ " + docWord(a) + " 제출") + '</button>';
   }
+  /* 2026-12-28 — 체험학습 신청서 · 보고서 제출 체크 칩 (학급일지 docs.apply · docs.report 와 같은 구조) */
+  function attDocChipsHtml(a, srcKey, no){
+    var b = bucketOf(a.s, a.sub);
+    if(b !== "field") return "";
+    var d = a.docs || {};
+    return '<button class="doc-pill' + (d.apply ? " ok" : "") + '" type="button" data-doctog="' + esc(srcKey) + '|' + no + '|apply" title="눌러서 신청서 제출 여부 바꾸기">' + (d.apply ? "신청서 제출 ✓" : "신청서 미제출") + '</button>' +
+           '<button class="doc-pill' + (d.report ? " ok" : "") + '" type="button" data-doctog="' + esc(srcKey) + '|' + no + '|report" title="눌러서 보고서 제출 여부 바꾸기">' + (d.report ? "보고서 제출 ✓" : "보고서 미제출") + '</button>';
+  }
   function attTodayRowHtml(a, srcKey){
-    var no = Number(a.no), b = bucketOf(a.s, a.sub);
-    return '<li class="att-row" data-att-row="' + esc(srcKey) + '|' + no + '">' +
+    var no = Number(a.no), b = bucketOf(a.s, a.sub), isField = (b === "field");
+    return '<li class="att-row' + (isField ? " has-acts" : "") + '" data-att-row="' + esc(srcKey) + '|' + no + '">' +
       '<span class="att-badge ' + b + '">' + attBadgeChar(a) + '</span>' +
       '<div class="row-main"><div class="row-l1"><b>' + esc(no + "번 " + nameOf(no)) + '</b><span class="row-kind">' + esc(attKindText(a)) + '</span></div>' +
       '<div class="row-l2">' + esc(attTodayLine2(a, srcKey)) + '</div></div>' +
-      attOpenAction(a, srcKey, no) +
+      (isField ? '' : attOpenAction(a, srcKey, no)) +
+      (isField ? '<div class="row-acts">' + attOpenAction(a, srcKey, no) + attDocChipsHtml(a, srcKey, no) + '</div>' : '') +
     '</li>';
   }
   function renderAtt(){
@@ -1063,6 +1085,7 @@
       var no = Number(a.no), b = bucketOf(a.s, a.sub), src = a._srcDate || a._date;
       var acts = "";
       if(b === "field") acts += '<button class="hitok-btn" type="button" data-hitok="' + esc(src) + '|' + no + '">📋 승인문구</button>';
+      if(b === "field") acts += attDocChipsHtml(a, src, no);
       if(isEventGuide(a)) acts += '<button class="hitok-btn ev" type="button" data-evopen="' + esc(src) + '|' + no + '">' + eventBtnLabel(a) + '</button>';
       if(bucketOf(a.s, a.sub) !== "field" && !isEventGuide(a)){
         var miss = isDocMissing(a);
@@ -1309,25 +1332,37 @@
     var rec = dayOf(key); if(!rec) return;
     rec.attendance = (rec.attendance || []).filter(function(a){ return Number(a.no) !== Number(no); });
   }
-  function toggleDoc(srcKey, no, viewDate){
+  function toggleDoc(srcKey, no, field){
     var raw = attMap(srcKey).get(Number(no));
     if(!raw){ toast("기록을 찾지 못했어요"); return; }
     var b = bucketOf(raw.s, raw.sub);
+    var what = "";
     if(b === "field"){
-      var done = !!(raw.docs && raw.docs.apply && raw.docs.report);
-      raw.docs = done ? { apply:false, report:false } : { apply:true, report:true };
+      /* 체험학습 — 신청서(apply) · 보고서(report) 를 따로 켜고 꺼요 (학급일지와 같은 docs 구조) */
+      raw.docs = Object.assign({}, raw.docs || {});
+      if(field === "apply" || field === "report"){
+        raw.docs[field] = !raw.docs[field];
+        what = (field === "apply" ? "신청서" : "보고서") + (raw.docs[field] ? " 제출로 표시했어요" : "를 미제출로 바꿨어요");
+      } else {
+        var done = !!(raw.docs.apply && raw.docs.report);
+        raw.docs = done ? { apply:false, report:false } : { apply:true, report:true };
+        what = done ? "신청서·보고서를 미제출로 바꿨어요" : "신청서·보고서 제출로 표시했어요";
+      }
     } else if(b === "abs"){
       var ok = !!(raw.docs && raw.docs.paper && raw.docs.proof && raw.docs.proof !== "none");
       raw.docs = ok ? { paper:false, proof:"none" } : { paper:true, proof:"done" };
+      what = isDocMissing(raw) ? (docWord(raw) + "를 미제출로 바꿨어요") : (docWord(raw) + " 제출로 표시했어요");
     } else if(b === "late" || b === "early"){
       raw.docs = { paper: !(raw.docs && raw.docs.paper) };
+      what = isDocMissing(raw) ? (docWord(raw) + "를 미제출로 바꿨어요") : (docWord(raw) + " 제출로 표시했어요");
     } else {
       raw.docs = { paper: !(raw.docs && raw.docs.paper) };
+      what = isDocMissing(raw) ? (docWord(raw) + "를 미제출로 바꿨어요") : (docWord(raw) + " 제출로 표시했어요");
     }
     save();
     renderAtt();
     if(!$("#attAllSheet").hidden) renderAttAll();
-    toast(isDocMissing(raw) ? (docWord(raw) + "를 미제출로 바꿨어요") : (docWord(raw) + " 제출로 표시했어요"));
+    toast(what || (isDocMissing(raw) ? (docWord(raw) + "를 미제출로 바꿨어요") : (docWord(raw) + " 제출로 표시했어요")));
   }
 
   /* ============================================================
@@ -1911,7 +1946,14 @@
     renderNightToggle();
     $("#stClassName").value = DB.className || "";
     $("#stAppUrl").value = sheetUrl();
+    renderLockSettings();
     renderSyncStatus();
+  }
+  function renderLockSettings(){
+    var um = DB.settings.unlockMode || "both";
+    $$("#stUnlockSeg button").forEach(function(b){ b.classList.toggle("on", b.dataset.mode === um); });
+    var st = $("#stPatState");
+    if(st){ var hp = hasPatternNow(); st.textContent = hp ? "등록됨" : "미등록"; st.className = "st-chip" + (hp ? " ok" : ""); }
   }
   function renderSyncStatus(){
     var el = $("#stSyncStatus");
@@ -2042,9 +2084,26 @@
   function buildBackupData(){
     var copy = clone(DB);
     if(Array.isArray(copy.students)) copy.students = copy.students.map(function(s){ return { no:s.no, name:s.name, gender:s.gender || "" }; });
-    if(copy.settings){ ["pw","pattern","appLock","unlockMode","autoLock"].forEach(function(k){ try{ delete copy.settings[k]; }catch(e){} }); copy.settings.unlockMode = "pin"; }
+    if(copy.settings){
+      /* 🔐 잠금 비번·패턴 원문과 잠금 방식·스위치는 절대 올리지 않아요 (기기에만 저장 · 서버도 스트립) */
+      ["pw","pattern","appLock","unlockMode","autoLock","syncPassword"].forEach(function(k){ try{ delete copy.settings[k]; }catch(e){} });
+    }
     /* 로컬 CSV 는 DB 바깥(localStorage 별도 키) — 여기 들어가지 않아요 */
     return copy;
+  }
+  /* 2026-12-28 — 저장 후 1초 디바운스 뒤 조용히 올려요 · 올리는 중이면 잠시 뒤 다시 */
+  function scheduleCloudPush(delay){
+    if(!sheetUrl() || !syncToken() || DB.mode !== "mine") return;
+    clearTimeout(cloudPushTimer);
+    cloudPushTimer = setTimeout(function(){ cloudPushTimer = null; cloudPushSoon(); }, delay == null ? CLOUD_PUSH_DEBOUNCE : delay);
+  }
+  function cloudPushSoon(){
+    if(!sheetUrl() || !syncToken() || DB.mode !== "mine") return;
+    if(!cloudDirty) return;
+    if(cloudBusy){ scheduleCloudPush(700); return; }
+    pushCloudState(true).then(function(ok){
+      if(ok && cloudDirty) scheduleCloudPush(300);      /* 보내는 사이 또 바뀌었으면 이어서 올려요 */
+    });
   }
   function pushCloudState(silent, opts){
     opts = opts || {};
@@ -2153,14 +2212,24 @@
     });
     DB.students = local.sort(function(a, b){ return a.no - b.no; });
   }
-  function mergeCounsel(rem, replace){
+  function mergeCounsel(rem, replace, remoteNewer){
     if(!Array.isArray(rem) || !rem.length) return;
     if(replace || !(DB.counsel || []).length){ DB.counsel = clone(rem); return; }
     var ids = {};
     DB.counsel.forEach(function(r){ if(r && r.id != null) ids[String(r.id)] = true; });
-    rem.forEach(function(r){ if(r && (r.id == null || !ids[String(r.id)])){ DB.counsel.push(clone(r)); if(r.id != null) ids[String(r.id)] = true; } });
+    rem.forEach(function(r){
+      if(!r) return;
+      var id = (r.id != null) ? String(r.id) : null;
+      if(id == null || !ids[id]){ DB.counsel.push(clone(r)); if(id != null) ids[id] = true; return; }
+      if(remoteNewer){
+        /* 다른 기기에서 고친 같은 상담 — 더 나중에 저장된 백업의 내용으로 맞춰요 */
+        for(var i = 0; i < DB.counsel.length; i++){
+          if(DB.counsel[i] && String(DB.counsel[i].id) === id){ DB.counsel[i] = clone(r); break; }
+        }
+      }
+    });
   }
-  function mergeMeetings(rem){
+  function mergeMeetings(rem, remoteNewer){
     if(!Array.isArray(rem) || !rem.length) return;
     if(!Array.isArray(DB.meetings)) DB.meetings = [];
     var ids = {};
@@ -2170,6 +2239,12 @@
       if(!ids[String(m.id)]){ DB.meetings.push(clone(m)); ids[String(m.id)] = true; return; }
       var local = DB.meetings.filter(function(x){ return x && String(x.id) === String(m.id); })[0];
       if(!local) return;
+      if(remoteNewer){
+        /* 더 나중에 저장된 백업의 회의록을 따라가요 (백업에 없는 빈 칸만 이 기기 기록 유지) */
+        ["title","date","agenda","discuss","decision","body"].forEach(function(k){ if(String(m[k] || "").trim()) local[k] = m[k]; });
+        ["roles","todos","plans"].forEach(function(k){ if(Array.isArray(m[k])) local[k] = clone(m[k]); });
+        return;
+      }
       ["agenda","discuss","decision","body"].forEach(function(k){ if(!String(local[k] || "").trim() && String(m[k] || "").trim()) local[k] = m[k]; });
       ["roles","todos","plans"].forEach(function(k){ if(!(Array.isArray(local[k]) && local[k].length) && Array.isArray(m[k]) && m[k].length) local[k] = clone(m[k]); });
       if(!local.title && m.title) local.title = m.title;
@@ -2190,6 +2265,7 @@
     /* 🎨 학급일지가 저장한 테마·밤 모드·학급 설정을 이 폰에도 */
     if(/^(yellow|pink|lavender|blue|beige|gray)$/.test(String(rem.theme || ""))) DB.settings.theme = String(rem.theme);
     if(typeof rem.nightMode === "boolean") DB.settings.nightMode = rem.nightMode;
+    /* 🔐 잠금 비번·패턴·방식은 백업에 없고, 있어도 받지 않아요 (기기에만) */
     if(rem.acad && typeof rem.acad === "object"){
       DB.settings.acad = clone(rem.acad);
       if(Array.isArray(rem.acad.days)) DB.settings.acad.days = rem.acad.days.filter(function(k){ return /^\d{4}-\d{2}-\d{2}$/.test(String(k || "")); });
@@ -2215,7 +2291,7 @@
       }
     });
   }
-  function mergeDB(rem, fresh){
+  function mergeDB(rem, fresh, remoteNewer){
     if(!rem || typeof rem !== "object") return;
     var wasDemo = DB.mode !== "mine";
     var replacing = !!(fresh && wasDemo);
@@ -2231,8 +2307,8 @@
     if(rem.days && typeof rem.days === "object"){
       Object.keys(rem.days).forEach(function(k){ DB.days[k] = mergeDay(DB.days[k] || null, rem.days[k]); });
     }
-    mergeCounsel(rem.counsel, replacing);
-    mergeMeetings(rem.meetings);
+    mergeCounsel(rem.counsel, replacing, remoteNewer);
+    mergeMeetings(rem.meetings, remoteNewer);
     mergeNoticeTemplates(rem.noticeTemplates, replacing);
     mergeInfo(rem.info);
     mergeSettings(rem.settings);
@@ -2244,7 +2320,8 @@
     DB.v = 2; DB.mode = "mine";
   }
   function restoreCloudBackup(rem, rRev, silent, fresh){
-    mergeDB(rem, fresh);
+    var newer = (Number(rRev) || 0) > Number((DB.meta && DB.meta.syncRev) || 0);
+    mergeDB(rem, fresh, newer);
     DB.meta.syncRev = Number(rRev) || 0;
     cloudDirty = false;
     if(fresh){
@@ -2255,47 +2332,126 @@
     save({ noSync:true });
     renderAll();
     renderSyncStatus();
+    try{ if($("#appLock") && !$("#appLock").hidden) syncLockCard("appLock"); }catch(e){}
     if(!silent) toast(fresh ? "☁️ 드라이브 백업에서 기록을 불러왔어요" : "☁️ 다른 기기 기록을 불러왔어요");
   }
+  /* 백업을 받기 전에 이 기기에 아직 안 올라간 변경이 있었으면, 합친 결과를 다시 올려요 */
+  function applyRemoteBackup(rem, rRev, fresh, silent){
+    var hadDirty = cloudDirty;
+    restoreCloudBackup(rem, rRev, silent, fresh);
+    if(hadDirty && DB.mode === "mine"){
+      DB.meta.syncRev = Math.max(Number(rRev) || 0, Date.now());
+      cloudDirty = true;
+      save({ noSync:true });
+      scheduleCloudPush(500);
+    }
+  }
+  /* 사용자가 입력칸에 타이핑 중이거나 시트(편집·설정)가 열려 있으면 화면을 덮지 않고 기다렸다가 반영 */
+  function isUserEditing(){
+    try{
+      if(document.querySelector(".sheet:not([hidden])")) return true;
+      var ae = document.activeElement;
+      if(ae && ae !== document.body){
+        var tag = String(ae.tagName || "").toUpperCase();
+        if(tag === "TEXTAREA" || tag === "SELECT" || ae.isContentEditable) return true;
+        if(tag === "INPUT"){
+          var t = String(ae.type || "text").toLowerCase();
+          if(!/^(button|submit|reset|checkbox|radio|range|file|color|hidden)$/.test(t)) return true;
+        }
+      }
+    }catch(e){}
+    return false;
+  }
+  function queueRemoteBackup(rem, rRev, fresh){
+    if(isUserEditing()){
+      pendingRemote = { rem:rem, rRev:rRev, fresh:!!fresh };
+      if(!pendingRemoteTimer){
+        pendingRemoteTimer = setInterval(function(){
+          if(!pendingRemote){ clearInterval(pendingRemoteTimer); pendingRemoteTimer = null; return; }
+          if(isUserEditing()) return;
+          var p = pendingRemote; pendingRemote = null;
+          clearInterval(pendingRemoteTimer); pendingRemoteTimer = null;
+          applyRemoteBackup(p.rem, p.rRev, p.fresh, false);
+        }, 400);
+      }
+      return;
+    }
+    pendingRemote = null;
+    applyRemoteBackup(rem, rRev, fresh, true);
+  }
+  function cloudFp(f){ return String((f && f.id) || "") + "|" + String(f && f.size != null ? f.size : "") + "|" + String((f && f.updated) || ""); }
+  /* 버튼·로그인에서 부르는 드라이브 불러오기 (force: 코드가 달라도 받아요) */
   function pullCloudState(silent, opts){
     opts = opts || {};
-    var url = sheetUrl();
-    if(!url) return Promise.resolve(false);
+    if(!sheetUrl() || cloudPollBusy) return Promise.resolve(false);
+    cloudPollBusy = true;
     return new Promise(function(resolve){
+      function fin(v){ cloudPollBusy = false; resolve(v); }
       apiPost("backupList", {}, function(res1){
-        if(!res1 || !res1.ok || !res1.files || !res1.files.length){ if(!silent) toast("☁️ 드라이브에 백업이 아직 없어요 · 먼저 ⬆ 올려 보세요"); resolve(false); return; }
+        if(!res1 || !res1.ok || !res1.files || !res1.files.length){ if(!silent) toast("☁️ 드라이브에 백업이 아직 없어요 · 먼저 ⬆ 올려 보세요"); fin(false); return; }
         var f = res1.files[0];
         apiPost("backupGet", { id: f.id }, function(res2){
-          if(!res2 || !res2.ok || !res2.data){ if(!silent) toast("☁️ 백업을 읽지 못했어요"); resolve(false); return; }
+          lastRemoteCheckedAt = Date.now();
+          if(!res2 || !res2.ok || !res2.data){ if(!silent) toast("☁️ 백업을 읽지 못했어요"); fin(false); return; }
+          lastRemoteFp = cloudFp(f);
           var rem = res2.data;
-          var rRev = (rem.meta && Number(rem.meta.syncRev)) || 0;
+          var rRev = (rem.meta && Number(rem.meta.syncRev)) || Number(res2.rev) || 0;
           var lRev = (DB.meta && Number(DB.meta.syncRev)) || 0;
-          var fresh = (DB.mode !== "mine") || BOOT_RECORDS === 0 || localRecordCount() === 0;
+          var fresh = (DB.mode !== "mine") || ((localRecordCount() === 0 || (BOOT_RECORDS === 0 && !cloudFreshDone)) && !cloudDirty);
           if(opts.force){
-            restoreCloudBackup(rem, rRev, silent, fresh && cloudHasData(rem));
-            resolve(true); return;
+            applyRemoteBackup(rem, rRev, fresh && cloudHasData(rem), silent);
+            fin(true); return;
           }
-          if(fresh && cloudHasData(rem)){ restoreCloudBackup(rem, rRev, silent, true); resolve(true); return; }
-          if(rRev > lRev){ restoreCloudBackup(rem, rRev, silent, false); resolve(true); return; }
+          if(fresh && cloudHasData(rem)){ cloudFreshDone = true; applyRemoteBackup(rem, rRev, true, silent); fin(true); return; }
+          if(rRev > lRev){ applyRemoteBackup(rem, rRev, false, silent); fin(true); return; }
           if(lRev > rRev){
-            if(DB.mode === "mine" && BOOT_RECORDS > 0){ pushCloudState(true).then(function(){ resolve(true); }); return; }
-            resolve(false); return;
+            if(DB.mode === "mine" && BOOT_RECORDS > 0){ cloudDirty = true; cloudPushSoon(); fin(true); return; }
+            fin(false); return;
           }
-          resolve(true);
-        });
-      });
+          fin(true);
+        }, { timeout: 15000 });
+      }, { timeout: 15000 });
     });
+  }
+  /* 12초마다 조용히 백업 확인 — 파일 지문(크기·수정시각)이 그대로면 60초에 한 번만 전체를 읽어요 */
+  function cloudPollOnce(force){
+    if(!sheetUrl() || !syncToken()) return;
+    if(typeof document !== "undefined" && document.hidden && !force) return;
+    if(cloudPollBusy) return;
+    if(cloudDirty && !cloudBusy) cloudPushSoon();          /* 아직 안 올라간 변경은 먼저 올려요 */
+    cloudPollBusy = true;
+    apiPost("backupList", {}, function(res1){
+      if(!res1 || !res1.ok || !res1.files || !res1.files.length){ cloudPollBusy = false; return; }
+      var f = res1.files[0];
+      var fp = cloudFp(f);
+      var now = Date.now();
+      if(!force && fp === lastRemoteFp && (now - lastRemoteCheckedAt) < CLOUD_REMOTE_FULL_MS){ cloudPollBusy = false; return; }
+      apiPost("backupGet", { id: f.id }, function(res2){
+        cloudPollBusy = false;
+        lastRemoteCheckedAt = Date.now();
+        if(!res2 || !res2.ok || !res2.data) return;
+        lastRemoteFp = fp;
+        if(cloudBusy || pendingRemote) return;             /* 올리는 중·편집 중 미룬 백업이 있으면 다음 폴링에 */
+        var rem = res2.data;
+        var rRev = (rem.meta && Number(rem.meta.syncRev)) || Number(res2.rev) || 0;
+        var lRev = (DB.meta && Number(DB.meta.syncRev)) || 0;
+        var emptyLocal = (DB.mode !== "mine") || ((localRecordCount() === 0 || (BOOT_RECORDS === 0 && !cloudFreshDone)) && !cloudDirty);
+        if(emptyLocal && cloudHasData(rem)){ cloudFreshDone = true; queueRemoteBackup(rem, rRev, true); return; }
+        if(rRev > lRev){ queueRemoteBackup(rem, rRev, false); return; }
+        if(lRev > rRev && DB.mode === "mine" && BOOT_RECORDS > 0){ cloudDirty = true; cloudPushSoon(); }
+      }, { timeout: 15000 });
+    }, { timeout: 15000 });
+  }
+  /* 다른 앱에서 돌아오거나 화면을 켜면 바로 한 번 */
+  function cloudSyncOnWake(){
+    if(document.hidden) return;
+    if(!sheetUrl() || !syncToken()) return;
+    if(cloudDirty && !cloudBusy) cloudPushSoon();
+    cloudPollOnce(true);
   }
   function flushCloudNow(){
     if(!sheetUrl() || DB.mode !== "mine" || !cloudDirty) return;
     pushCloudState(true, { keepalive:true });
-  }
-  function maybePullCloudState(){
-    if(!sheetUrl() || cloudBusy) return;
-    if(DB.mode === "mine" && cloudDirty) return;
-    if(Date.now() - lastAutoPullAt < 12000) return;
-    lastAutoPullAt = Date.now();
-    pullCloudState(true);
   }
 
   /* ---------------- JSON 내보내기 · 가져오기 · 예시 되돌리기 ---------------- */
@@ -2357,6 +2513,25 @@
      🔒 앱 잠금 — 학급일지와 같은 잠금 화면 · 스텔스 키패드 · 비상 번호 내부 허용
      ============================================================ */
   var appLockTimer = null, appLocked = false, appAwayAt = 0;
+  /* ============================================================
+     🔐 잠금 — 학급일지와 같은 방식(비밀번호·패턴·둘 다)
+     · 잠금 비번·패턴·방식은 이 기기의 localStorage 에만 저장하고 드라이브 백업·시트로는 올리지 않아요
+       (학급일지에서 쓴 Apps Script 서버도 보안상 pw·pattern·appLock·unlockMode 를 백업에서 스트립합니다)
+     · 각 기기의 ⚙️ 설정에서 학급일지와 같은 비번·패턴으로 맞춰 두면 똑같이 열려요
+     · 비상 번호 1004 는 여기 내부에서만 허용하고 화면·HTML에는 절대 쓰지 않아요
+     ============================================================ */
+  function hasPatternNow(){
+    return !!(DB.settings.pattern && String(DB.settings.pattern).length >= 4);
+  }
+  function checkPinNow(v){
+    v = String(v == null ? "" : v);
+    return v === String(DB.settings.pw || "") || v === EMERGENCY_PW;
+  }
+  function checkPatternNow(code){
+    code = String(code == null ? "" : code);
+    return hasPatternNow() && code === String(DB.settings.pattern);
+  }
+
   function updatePinDots(prefix, len){
     var box = $("#" + prefix + "PinDots");
     if(!box) return;
@@ -2369,12 +2544,72 @@
     if(patW) patW.hidden = (mode !== "pattern");
     if(pinW) pinW.hidden = (mode !== "pin");
     if(tabs) tabs.querySelectorAll("[data-mode]").forEach(function(b){ b.classList.toggle("on", b.dataset.mode === mode); });
-    var pe = $("#" + prefix + "PatEmpty"); if(pe) pe.hidden = !!(DB.settings.pattern && DB.settings.pattern.length >= 4);
+    var pe = $("#" + prefix + "PatEmpty"); if(pe) pe.hidden = hasPatternNow();
   }
+  /* 학급일지와 같은 규칙 — unlockMode(pin/pattern/both) 에 따라 탭·입력 화면을 맞춰요 */
   function syncLockCard(prefix){
-    var um = "pin";                               /* 미니는 비밀번호(pin) 잠금만 */
-    var tabs = $("#" + prefix + "ModeTabs"); if(tabs) tabs.hidden = true;
-    setLockMode(prefix, um);
+    var um = DB.settings.unlockMode || "both";
+    var tabs = $("#" + prefix + "ModeTabs"); if(tabs) tabs.hidden = (um !== "both");
+    if(um === "pattern") setLockMode(prefix, "pattern");
+    else if(um === "pin") setLockMode(prefix, "pin");
+    else setLockMode(prefix, hasPatternNow() ? "pattern" : "pin");
+    if(prefix === "appLock" && $("#appLockSub")){
+      $("#appLockSub").textContent = um === "pattern" ? "패턴으로 열 수 있어요" : (um === "pin" ? "비밀번호로 열 수 있어요" : "비밀번호나 패턴으로 열 수 있어요");
+    }
+  }
+  function bindPatternPad(boxSel, lineSel, onDone){
+    var box = $(boxSel), line = $(lineSel);
+    if(!box || !line) return;
+    var dots = Array.prototype.slice.call(box.querySelectorAll(".pat-dot"));
+    var seq = [], drawing = false;
+    function centerOf(idx){
+      var br = box.getBoundingClientRect(), dr = dots[idx].getBoundingClientRect();
+      if(!br.width || !br.height) return [0, 0];
+      return [((dr.left + dr.width/2 - br.left) / br.width) * 236, ((dr.top + dr.height/2 - br.top) / br.height) * 236];
+    }
+    function redraw(px, py){
+      dots.forEach(function(d, idx){ d.classList.toggle("on", seq.indexOf(idx) !== -1); });
+      var pts = seq.map(function(idx){ var c = centerOf(idx); return c[0].toFixed(1) + "," + c[1].toFixed(1); });
+      if(drawing && px != null && seq.length){
+        var br = box.getBoundingClientRect();
+        if(br.width && br.height) pts.push((((px - br.left) / br.width) * 236).toFixed(1) + "," + (((py - br.top) / br.height) * 236).toFixed(1));
+      }
+      line.setAttribute("points", pts.join(" "));
+    }
+    function hitDot(x, y){
+      for(var i = 0; i < dots.length; i++){
+        var r = dots[i].getBoundingClientRect();
+        var cx = r.left + r.width/2, cy = r.top + r.height/2;
+        var rad = Math.max(24, r.width * 0.56);
+        if((x-cx)*(x-cx) + (y-cy)*(y-cy) <= rad*rad) return i;
+      }
+      return -1;
+    }
+    function reset(){ seq = []; drawing = false; dots.forEach(function(d){ d.classList.remove("on"); }); line.setAttribute("points", ""); }
+    box.addEventListener("pointerdown", function(e){
+      e.preventDefault();
+      try{ box.setPointerCapture(e.pointerId); }catch(_){}
+      drawing = true; seq = [];
+      var h = hitDot(e.clientX, e.clientY);
+      if(h !== -1) seq.push(h);
+      redraw(e.clientX, e.clientY);
+    });
+    box.addEventListener("pointermove", function(e){
+      if(!drawing) return;
+      var h = hitDot(e.clientX, e.clientY);
+      if(h !== -1 && seq.indexOf(h) === -1) seq.push(h);
+      redraw(e.clientX, e.clientY);
+    });
+    function finish(){
+      if(!drawing) return;
+      drawing = false;
+      var code = seq.join("");
+      redraw();
+      setTimeout(reset, 180);
+      if(code.length >= 4) onDone(code);
+    }
+    box.addEventListener("pointerup", finish);
+    box.addEventListener("pointercancel", finish);
   }
   function onScreen(el){ return !!(el && el.offsetParent !== null); }
   function bindPinKeyboard(pad, inp, onOk, prefix, opts){
@@ -2470,8 +2705,7 @@
     document.body.classList.add("app-locked");
   }
   function unlockApp(pw, isPattern){
-    var ok = isPattern ? (!!DB.settings.pattern && String(pw) === String(DB.settings.pattern))
-                       : (String(pw) === String(DB.settings.pw) || String(pw) === String(EMERGENCY_PW));
+    var ok = isPattern ? checkPatternNow(pw) : checkPinNow(pw);
     if(!ok){
       if($("#appLockErr")) $("#appLockErr").textContent = isPattern ? "패턴이 맞지 않아요" : "비밀번호가 맞지 않아요";
       if(!isPattern && $("#appLockPw")){ $("#appLockPw").value = ""; updatePinDots("appLock", 0); }
@@ -2483,6 +2717,7 @@
     $("#appLock").hidden = true;
     document.body.classList.remove("app-locked");
     scheduleAppLock();
+    try{ cloudSyncOnWake(); }catch(e){}     /* 잠금을 풀자마자 최신 기록 맞추기 */
   }
   function scheduleAppLock(){
     clearTimeout(appLockTimer);
@@ -2500,8 +2735,6 @@
     renderCounselForm();
     renderCounselList();
     renderTodo();
-    renderMemo();
-    renderMeetings();
     renderPhrases();
     renderStudents();
     renderCreds();
@@ -2649,38 +2882,6 @@
       save(); inp.value = ""; renderTodo();
       toast("할 일을 더했어요");
     });
-    $("#memoForm").addEventListener("submit", function(e){
-      e.preventDefault();
-      var inp = $("#memoInput"); var v = String(inp.value || "").trim();
-      if(!v){ inp.focus(); return; }
-      if(memoEditIdx >= 0) commitMemoEdit();
-      var arr = memoLines(); arr.push(v);
-      setMemoLines(arr); inp.value = "";
-      toast("업무 메모를 담았어요");
-    });
-    $("#memoBox").addEventListener("click", function(e){
-      var del = e.target.closest("[data-memodel]");
-      if(del){
-        var i = Number(del.dataset.memodel); var arr = memoLines(); var t = arr[i]; if(t == null) return;
-        askConfirm("업무 메모 삭제", "‘" + t.slice(0, 40) + "’ 줄을 지워요.", function(){
-          var a2 = memoLines(); a2.splice(i, 1); memoEditIdx = -1; setMemoLines(a2); toast("메모를 지웠어요");
-        }, "지우기");
-        return;
-      }
-      if(e.target.closest("[data-memoghost]")){ $("#memoInput").focus(); return; }
-      if(e.target.closest(".memo-edit")) return;
-      var line = e.target.closest(".memo-line[data-mi]");
-      if(line && !e.target.closest(".ml-x")){ memoEditIdx = Number(line.dataset.mi); renderMemo(); }
-    });
-    $("#memoBox").addEventListener("keydown", function(e){
-      if(!e.target.closest(".memo-edit")) return;
-      if(e.key === "Enter"){ e.preventDefault(); commitMemoEdit(); }
-      if(e.key === "Escape"){ e.preventDefault(); memoEditIdx = -1; renderMemo(); }
-    });
-    $("#memoBox").addEventListener("focusout", function(e){
-      if(e.target.closest && e.target.closest(".memo-edit")){ setTimeout(function(){ if(memoEditIdx >= 0 && !$("#memoBox .memo-edit")) return; commitMemoEdit(); }, 0); }
-    });
-    $("#meetList").addEventListener("click", function(e){ var b = e.target.closest("[data-meet]"); if(b) openMeetSheet(b.dataset.meet); });
 
     /* --- 조회 · 문구 --- */
     $("#btnPhAdd").addEventListener("click", function(){ openPhraseEdit(""); });
@@ -2792,8 +2993,43 @@
     $("#stLockPwSave").addEventListener("click", function(){
       var v = String($("#stLockPw").value || "").trim();
       if(!/^\d{4}$/.test(v)){ toast("잠금 비번은 숫자 4자리로 정해 주세요"); return; }
-      DB.settings.pw = v; save({ noSync:true }); $("#stLockPw").value = "";
+      DB.settings.pw = v; save(); $("#stLockPw").value = "";
+      try{ syncLockCard("appLock"); }catch(e){}
       toast("잠금 비번을 바꿨어요");
+    });
+    if($("#stUnlockSeg")) $("#stUnlockSeg").addEventListener("click", function(e){
+      var b = e.target.closest("[data-mode]"); if(!b) return;
+      var m = b.dataset.mode;
+      if(m === "pattern" && !hasPatternNow()){ toast("먼저 패턴을 그려서 등록해 주세요"); openPatSetup(); return; }
+      DB.settings.unlockMode = m;
+      save(); renderLockSettings();
+      try{ syncLockCard("appLock"); }catch(e){}
+      toast("잠금 해제 방식을 바꿨어요");
+    });
+    if($("#stPatBtn")) $("#stPatBtn").addEventListener("click", openPatSetup);
+    var patFirst = "";
+    function openPatSetup(){
+      patFirst = "";
+      if($("#patStep")) $("#patStep").textContent = "원하는 패턴을 그려 주세요 (점 4개 이상)";
+      if($("#patErr")) $("#patErr").textContent = "";
+      openSheet("patSheet");
+    }
+    bindPatternPad("#patBox", "#patLine", function(code){
+      if(!patFirst){
+        patFirst = code;
+        if($("#patStep")) $("#patStep").textContent = "확인용으로 한 번 더 그려 주세요";
+        if($("#patErr")) $("#patErr").textContent = "";
+      }else if(patFirst === code){
+        DB.settings.pattern = code;
+        save(); renderLockSettings();
+        closeSheet("patSheet");
+        try{ syncLockCard("appLock"); }catch(e){}
+        toast("패턴을 저장했어요!");
+      }else{
+        patFirst = "";
+        if($("#patStep")) $("#patStep").textContent = "원하는 패턴을 그려 주세요 (점 4개 이상)";
+        if($("#patErr")) $("#patErr").textContent = "처음 패턴과 달라요. 다시 그려 주세요";
+      }
     });
     $("#stAppUrlSave").addEventListener("click", function(){
       var v = String($("#stAppUrl").value || "").trim();
@@ -2836,6 +3072,12 @@
 
   function initLock(){
     bindKeypad("#appLockKeypad", "#appLockPw", function(){ unlockApp($("#appLockPw").value, false); }, "appLock", { wrap:"#appLockPinWrap" });
+    bindPatternPad("#appLockPatBox", "#appLockPatLine", function(code){ unlockApp(code, true); });
+    var ltabs = $("#appLockModeTabs");
+    if(ltabs) ltabs.addEventListener("click", function(e){
+      var b = e.target.closest("[data-mode]"); if(!b) return;
+      setLockMode("appLock", b.dataset.mode);
+    });
     document.addEventListener("visibilitychange", function(){
       if(document.hidden){ appAwayAt = Date.now(); return; }
       if(!appAwayAt) return;
@@ -2844,7 +3086,10 @@
       if(away >= 30000) showAppLock(); else scheduleAppLock();
     });
     window.addEventListener("pagehide", flushCloudNow);
-    document.addEventListener("visibilitychange", function(){ if(document.hidden) flushCloudNow(); });
+    /* 다른 앱에서 돌아오거나 화면을 켜거나 인터넷이 다시 될 때 — 바로 한 번 맞춰요 */
+    document.addEventListener("visibilitychange", function(){ if(document.hidden) flushCloudNow(); else cloudSyncOnWake(); });
+    window.addEventListener("focus", cloudSyncOnWake);
+    window.addEventListener("online", cloudSyncOnWake);
     if(DB.settings.appLock !== false) showAppLock();
   }
 
@@ -2870,6 +3115,15 @@
     noticeWithName: noticeWithName,
     pushCloudState: pushCloudState,
     pullCloudState: pullCloudState,
+    cloudPollOnce: cloudPollOnce,
+    cloudPushSoon: cloudPushSoon,
+    cloudSyncOnWake: cloudSyncOnWake,
+    cloudState: function(){ return { dirty:cloudDirty, busy:cloudBusy, pollBusy:cloudPollBusy, fp:lastRemoteFp, pending:!!pendingRemote, pushTimer:!!cloudPushTimer }; },
+    isUserEditing: isUserEditing,
+    hasPatternNow: hasPatternNow,
+    checkPinNow: checkPinNow,
+    checkPatternNow: checkPatternNow,
+    openPatSetup: function(){ try{ $("#stPatBtn").click(); }catch(e){} },
     // 테스트에서 만든 응답으로 병합 로직만 확인할 때
     _mergeDB: mergeDB
   };
@@ -2878,7 +3132,7 @@
     DB = loadDB();
     BOOT_RECORDS = localRecordCount();
     /* 예시 학급이면 첫 실행에 기기에 저장해 둬요(새로고침해도 같은 예시) */
-    if(!localStorage.getItem(STORE_KEY)){ try{ localStorage.setItem(STORE_KEY, JSON.stringify(DB)); }catch(e){} }
+    try{ localStorage.setItem(STORE_KEY, JSON.stringify(DB)); }catch(e){}
     if(DB.mode === "mine" && DB.settings.theme) applyTheme(DB.settings.theme, { noSave:true });
     else applyTheme(DB.settings.theme, { noSave:true });
     /* 상담 기본 학생: 명단 첫 학생 */
@@ -2889,6 +3143,8 @@
     initLock();
     registerSW();
     if(sheetUrl() && syncToken()) setTimeout(function(){ pullCloudState(true); }, 350);
+    /* 2026-12-28 — 열려 있는 동안 12초마다 최신 백업 확인(새로고침 없이 자동 반영) */
+    setInterval(function(){ if(!document.hidden) cloudPollOnce(false); }, CLOUD_POLL_MS);
     /* 자정이 지나면 오늘 날짜로 다시 */
     setInterval(function(){ if(iso(new Date()) !== TODAY_ISO) location.reload(); }, 60000);
   }
