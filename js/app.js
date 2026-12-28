@@ -1,5 +1,5 @@
 /* ============================================================
-   미니 학급일지 (classlog-mini) v1.0.0 — 앱 스크립트
+   미니 학급일지 (classlog-mini) v1.1.0 — 앱 스크립트
    · 학급일지(classlog)와 같은 데이터 구조(classlog.v2) · 같은 Apps Script 동기화 규약
      (action:"login" / "save" / "backupList" / "backupGet" · {action, authToken, data})
    · 화면 톤: 학급일지 THEMES 6색 파스텔 + 나이트(data-theme) 를 그대로 따라갑니다
@@ -8,7 +8,7 @@
 (function(){
   "use strict";
 
-  var APP_VERSION = "v1.0.0";
+  var APP_VERSION = "v1.1.0";
   var STORE_KEY = "classlog-mini.db.v1";
   var LOCAL_STU_KEY = "classlog-mini.localStudents.v1";
   var AUTH_KEY = "classlog-mini.syncSession.v1";
@@ -66,6 +66,26 @@
   function singleLine(s){ return String(s == null ? "" : s).replace(/\s+/g, " ").trim(); }
   function byNo(no){ for(var i = 0; i < (DB.students || []).length; i++){ if(Number(DB.students[i].no) === Number(no)) return DB.students[i]; } return null; }
   function nameOf(no){ var s = byNo(no); return s && s.name ? s.name : (no + "번"); }
+  /* v1.1.0 — 학생 빠른 찾기: 이름 · 초성(ㄱㅈㅎ) · 번호 */
+  function hangulChosung(str){
+    var s = String(str == null ? "" : str), CHO = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ", out = "";
+    for(var i = 0; i < s.length; i++){
+      var c = s.charCodeAt(i);
+      if(c >= 0xAC00 && c <= 0xD7A3) out += CHO.charAt(Math.floor((c - 0xAC00) / 588));
+      else out += s.charAt(i);
+    }
+    return out.toLowerCase();
+  }
+  function stuMatchesQuery(st, q){
+    q = String(q == null ? "" : q).replace(/\s+/g, "").toLowerCase();
+    if(!q) return true;
+    var name = String((st && st.name) || "").replace(/\s+/g, "").toLowerCase();
+    var no = String((st && st.no) != null ? st.no : "");
+    if(name.indexOf(q) >= 0) return true;
+    if(/^\d+$/.test(q) && no.indexOf(q) >= 0) return true;
+    if(/^[ㄱ-ㅎ]+$/.test(q) && hangulChosung(name).indexOf(q) >= 0) return true;
+    return false;
+  }
   function nameWithNo(no){ var s = byNo(no); return s ? (no + "번 " + s.name) : (no + "번"); }
 
   var toastTimer = null;
@@ -306,6 +326,7 @@
   var CLOUD_REMOTE_FULL_MS = 60000;      /* 파일 지문이 그대로여도 60초에 한 번은 전체 확인 */
   var cloudBusy = false, cloudDirty = false, lastAutoPullAt = 0;
   var cloudPushTimer = null, cloudPollBusy = false, cloudFreshDone = false;
+  var lastCloudOkAt = 0;      /* v1.1.0 — 드라이브 업로드 성공 시각 (상단 상태 한 줄 표시용) */
   var lastRemoteFp = "", lastRemoteCheckedAt = 0;
   var pendingRemote = null, pendingRemoteTimer = null;
   function save(opts){
@@ -1051,14 +1072,27 @@
     $("#headDate").textContent = koDate(TODAY_ISO);
   }
   function isSyncReady(){ return !!(sheetUrl() && syncToken()); }
+  function syncRelTime(){
+    var t = lastCloudOkAt || Number((DB.meta && DB.meta.lastSyncAt) || 0);
+    if(!t) return "";
+    var diff = Date.now() - t;
+    if(diff < 0) diff = 0;
+    if(diff < 60000) return "방금 저장";
+    if(diff < 3600000) return Math.max(1, Math.round(diff / 60000)) + "분 전 저장";
+    if(diff < 86400000) return Math.round(diff / 3600000) + "시간 전 저장";
+    return "저장됨";
+  }
   function renderSyncBadge(){
     var el = $("#syncLive"), tx = $("#syncLiveTx");
     if(!el || !tx) return;
-    el.classList.remove("off", "warn");
-    if(!sheetUrl()){ el.classList.add("off"); tx.textContent = "이 기기에만 저장"; }
-    else if(!syncToken()){ el.classList.add("warn"); tx.textContent = "동기화 로그인 필요"; }
-    else if(cloudDirty){ el.classList.add("warn"); tx.textContent = "동기화 대기"; }
-    else { tx.textContent = "태블릿과 동기화됨"; }
+    el.classList.remove("off", "warn", "busy");
+    /* v1.1.0 — 상단 동기화 상태 한 줄: 미연결 / 동기화 중… / 드라이브 동기화됨 · 방금 저장 */
+    if(!sheetUrl()){ el.classList.add("off"); tx.textContent = "미연결 · 이 기기에만 저장"; }
+    else if(!syncToken()){ el.classList.add("off"); tx.textContent = "미연결 · 로그인 필요"; }
+    else if(cloudBusy){ el.classList.add("busy"); tx.textContent = "동기화 중…"; }
+    else if(cloudDirty){ el.classList.add("warn"); tx.textContent = "동기화 대기 중…"; }
+    else { var rel = syncRelTime(); tx.textContent = "드라이브 동기화됨" + (rel ? " · " + rel : ""); }
+    el.setAttribute("title", tx.textContent);
     /* 화면 아래 동기화 안내 줄 */
     var attN = $("#attSyncNote");
     if(attN) attN.innerHTML = isSyncReady() ? "<b>✓ 저장됨</b> · 태블릿 학급일지 출결 탭에 바로 반영돼요" : "<b>✓ 이 기기에 저장됨</b> · ⚙️ 설정에서 태블릿과 동기화할 수 있어요";
@@ -1498,6 +1532,36 @@
     student: { names:["경위","학생 의견","지도 내용","추후 계획"], ph:["언제 · 무슨 일이 있었는지","학생이 한 말 · 생각","어떻게 지도했는지","다음에 확인할 일"] },
     parent: { names:["경위","학부모 의견","합의 및 지도 사항","추후 계획"], ph:["언제 · 무슨 일이 있었는지","학부모님이 하신 말씀","함께 정한 것 · 지도 방향","다음에 확인할 일"] }
   };
+  /* v1.1.0 — 상담 4칸 자주 쓰는 상용구 칩 (학급일지와 같은 문구 · 원탭 이어 붙이기) */
+  var CN_SNIPPETS = [
+    ["수업 중 친구와 다툰 일이 있었음", "등교 시간이 늦어짐", "쉬는 시간에 다툼이 있었음", "수업 태도에 변화가 보임"],
+    ["가정에서도 변화를 지켜보겠다고 하심", "학생이 속상했던 마음을 이야기함", "스스로 해결해 보고 싶다고 함", "가정 내 지도에 협조하기로 함"],
+    ["학생과 개별 면담 진행", "가정 내 지도 협조 요청", "학부모님과 지속 소통하기로 함", "또래 갈등 해결 방법을 함께 연습함"],
+    ["추후 경과 관찰 예정", "다음 주 다시 확인 예정", "2주 후 재상담 예정", "지속적으로 관찰하며 지원 예정"]
+  ];
+  function cnSnipsPaint(){
+    var quad = $("#cnQuad"); if(!quad) return;
+    $$("#cnQuad .snips").forEach(function(host){
+      var k = Number(host.getAttribute("data-snip"));
+      host.innerHTML = (CN_SNIPPETS[k] || []).map(function(t){
+        return '<button type="button" class="snip" data-cnsnip="' + k + '" data-text="' + esc(t) + '" title="눌러서 이어 붙이기">＋ ' + esc(t) + '</button>';
+      }).join("");
+    });
+  }
+  function cnAppendSnip(k, text){
+    var quad = $("#cnQuad"); if(!quad) return;
+    var ta = quad.querySelector('textarea[data-k="' + k + '"]');
+    if(!ta) return;
+    var t = String(text || "").trim(); if(!t) return;
+    var cur = String(ta.value || "");
+    if(cur.indexOf(t) >= 0){ toast("이미 붙어 있어요"); try{ ta.focus(); }catch(e){} return; }
+    var lead = cur.replace(/\s+$/, "");
+    var next = lead ? (lead + " " + t) : t;
+    ta.value = next;
+    growTA(ta);
+    try{ ta.focus(); ta.setSelectionRange(next.length, next.length); }catch(e){}
+    try{ ta.dispatchEvent(new Event("input", { bubbles:true })); }catch(e){}
+  }
   var CN_MAIN_TOPICS = ["교우관계","학습","생활습관","정서·마음","가정·돌봄"];
   var CN_TOPICS = ["교우관계","학습","생활습관","정서·마음","가정·돌봄","건강·출결","진로·진학","학교폭력·사안","기타"];
   var cn = { no:null, target:"parent", method:"전화", topic:"교우관계", editId:null };
@@ -1713,10 +1777,34 @@
     var tm = String(it.tm || "");
     return /(오늘|~|마감|09:00)/.test(tm) ? "hot" : "";
   }
+  /* v1.1.0 — 📝 할일 날짜 넘기기: 지금 보고 있는 날짜(기본 오늘) · DB.days[날짜].tasks 그대로 사용해
+     태블릿 학급일지 · 드라이브 동기화와 100% 호환 */
+  var todoDateISO = TODAY_ISO;
+  function todoRec(){ return DB.days[todoDateISO] || null; }
+  function todoTasks(){ var r = todoRec(); return (r && Array.isArray(r.tasks)) ? r.tasks : []; }
+  function ensureTodoDay(){ return ensureDay(todoDateISO); }
+  function todoRelLabel(k){
+    var diff = Math.round((parseISO(k).getTime() - parseISO(TODAY_ISO).getTime()) / 86400000);
+    if(diff === 0) return "오늘";
+    if(diff === 1) return "내일";
+    if(diff === 2) return "모래";
+    if(diff === -1) return "어제";
+    if(diff === -2) return "그저께";
+    return (diff > 0 ? diff + "일 뒤" : Math.abs(diff) + "일 전");
+  }
+  function setTodoDate(k){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(String(k || ""))) return;
+    todoDateISO = k;
+    renderTodo();
+  }
   function renderTodo(){
-    var tasks = todayTasks();
+    var tasks = todoTasks();
     var done = tasks.filter(function(t){ return t && t.done; }).length;
-    $("#todoDateLabel").textContent = koDate(TODAY_ISO);
+    $("#todoDateLabel").textContent = koDate(todoDateISO);
+    var rel = $("#todoRel"), dow = $("#todoDow");
+    if(rel) rel.textContent = todoRelLabel(todoDateISO) === "오늘" ? "오늘" : todoRelLabel(todoDateISO);
+    if(dow) dow.textContent = todoDateISO === TODAY_ISO ? "" : (todoDateISO.slice(0, 4) + "." + todoDateISO.slice(5, 7) + "." + todoDateISO.slice(8, 10));
+    var tbtn = $("#todoTodayBtn"); if(tbtn) tbtn.hidden = (todoDateISO === TODAY_ISO);
     $("#todoBadge").textContent = done + " / " + tasks.length + " 완료";
     $("#todoList").innerHTML = tasks.length ? tasks.map(function(it, i){
       var tm = String(it.tm || "");
@@ -1726,7 +1814,7 @@
         '<span class="t-txt">' + esc(it.t || "") + '</span>' +
         (chip ? '<span class="t-due ' + todoDueClass(it) + '">' + esc(chip) + '</span>' : "") +
         '<button class="row-x" type="button" data-tododel="' + i + '" aria-label="할 일 삭제">✕</button></li>';
-    }).join("") : '<li class="todo-empty att-empty">오늘 할 일을 적어 보세요</li>';
+    }).join("") : ('<li class="todo-empty att-empty">' + (todoDateISO === TODAY_ISO ? "오늘 할 일을 적어 보세요" : koDate(todoDateISO) + "에는 적어 둔 할 일이 없어요") + '</li>');
   }
   function memoLines(){
     var r = todayRec();
@@ -1905,9 +1993,9 @@
   }
   function stuFiltered(){
     var all = studentViewList();
-    var q = String(stuQuery || "").trim().toLowerCase();
+    var q = String(stuQuery || "").trim();
     if(!q) return all;
-    return all.filter(function(s){ return String(s.no).indexOf(q) === 0 || String(s.name).toLowerCase().indexOf(q) >= 0; });
+    return all.filter(function(s){ return stuMatchesQuery(s, q); });
   }
   function renderStudents(){
     var all = studentViewList();
@@ -2042,9 +2130,9 @@
     openSheet("pickSheet");
   }
   function renderPickList(q){
-    q = String(q || "").trim().toLowerCase();
+    q = String(q || "").trim();
     var list = (DB.students || []).slice().sort(function(a, b){ return a.no - b.no; }).filter(function(s){
-      return !q || String(s.no).indexOf(q) === 0 || String(s.no) === q || String(s.name).toLowerCase().indexOf(q) >= 0;
+      return !q || stuMatchesQuery(s, q);
     });
     if(!list.length){
       $("#pickList").innerHTML = '<div class="pick-empty">' + (DB.students.length ? "찾는 학생이 없어요" : "학생 명단이 비어 있어요 · ⚙️ 설정 › 동기화로 명단을 불러와 주세요") + '</div>';
@@ -2238,6 +2326,7 @@
     var token = syncToken();
     if(!token){ renderSyncStatus(); return Promise.resolve(false); }
     cloudBusy = true;
+    renderSyncBadge();
     var revAtPush = (DB.meta && DB.meta.syncRev) || 0;
     DB.settings.lastBackup = Date.now();
     try{ localStorage.setItem(STORE_KEY, JSON.stringify(DB)); }catch(e){}
@@ -2255,12 +2344,15 @@
     }).then(function(res){
       cloudBusy = false;
       renderSyncStatus();
+      renderSyncBadge();
       if(res && res.code === "unauthorized"){ onAuthLost(); return false; }
       if(res && res.ok){
         if(((DB.meta && DB.meta.syncRev) || 0) === revAtPush) cloudDirty = false;
         DB.meta.lastSync = timeLabel(new Date());
+        DB.meta.lastSyncAt = lastCloudOkAt = Date.now();
         save({ noSync: true });
         renderSyncStatus();
+        renderSyncBadge();
         if(!silent) toast("☁️ 드라이브에 저장했어요");
         return true;
       }
@@ -2269,6 +2361,7 @@
     }).catch(function(){
       cloudBusy = false;
       renderSyncStatus();
+      renderSyncBadge();
       if(!silent) toast("☁️ 서버에 연결하지 못했어요");
       return false;
     });
@@ -2871,6 +2964,7 @@
   function renderAll(){
     renderHeader();
     renderSyncBadge();
+    try{ cnSnipsPaint(); }catch(e){}
     renderAtt();
     renderCounselForm();
     renderCounselList();
@@ -2995,6 +3089,12 @@
       cn.topic = b.dataset.topicPick; closeSheet("topicSheet"); renderCnTopics();
     });
     $$("#cnQuad textarea").forEach(function(ta){ ta.addEventListener("input", function(){ growTA(this); }); });
+    $("#cnQuad").addEventListener("click", function(e){
+      var sn = e.target.closest ? e.target.closest(".snip") : null;
+      if(!sn) return;
+      e.preventDefault();
+      cnAppendSnip(Number(sn.getAttribute("data-cnsnip")), sn.getAttribute("data-text"));
+    });
     $("#cnSave").addEventListener("click", saveCounsel);
     $("#cnCancel").addEventListener("click", function(){ if(cn.editId != null) toast("수정을 취소했어요"); resetCounselForm(); });
     $("#btnCnMore").addEventListener("click", function(){ $("#cnAllSearch").value = ""; renderCnAll(); openSheet("cnAllSheet"); });
@@ -3022,20 +3122,23 @@
     });
 
     /* --- 할일 · 메모 --- */
+    $("#todoPrev").addEventListener("click", function(){ setTodoDate(addDaysISO(todoDateISO, -1)); });
+    $("#todoNext").addEventListener("click", function(){ setTodoDate(addDaysISO(todoDateISO, 1)); });
+    $("#todoTodayBtn").addEventListener("click", function(){ setTodoDate(TODAY_ISO); });
     $("#todoList").addEventListener("click", function(e){
       var del = e.target.closest("[data-tododel]");
       if(del){
         e.stopPropagation();
         var i = Number(del.dataset.tododel);
-        var tasks = todayTasks(); var it = tasks[i]; if(!it) return;
+        var tasks = todoTasks(); var it = tasks[i]; if(!it) return;
         askConfirm("할 일 삭제", "‘" + String(it.t || "").slice(0, 40) + "’을(를) 지워요.", function(){
-          var arr = todayTasks(); arr.splice(i, 1); save(); renderTodo(); toast("할 일을 지웠어요");
+          var arr = todoTasks(); arr.splice(i, 1); save(); renderTodo(); toast("할 일을 지웠어요");
         }, "지우기");
         return;
       }
       var li = e.target.closest("[data-todo]"); if(!li) return;
       var idx = Number(li.dataset.todo);
-      var arr = todayTasks(); if(!arr[idx]) return;
+      var arr = todoTasks(); if(!arr[idx]) return;
       arr[idx].done = !arr[idx].done;
       save(); renderTodo();
     });
@@ -3045,9 +3148,9 @@
       if(!v){ inp.focus(); return; }
       var sp = splitTodoInput(v);
       if(!sp.t){ inp.focus(); return; }
-      ensureToday().tasks.push({ t: sp.t, tm: sp.tm, done: false });
+      ensureTodoDay().tasks.push({ t: sp.t, tm: sp.tm, done: false });
       save(); inp.value = ""; renderTodo();
-      toast("할 일을 더했어요");
+      toast(todoDateISO === TODAY_ISO ? "할 일을 더했어요" : (todoRelLabel(todoDateISO) + " 할 일을 더했어요"));
     });
 
     /* --- 조회 · 문구 --- */
@@ -3293,6 +3396,8 @@
     cloudPollOnce: cloudPollOnce,
     cloudPushSoon: cloudPushSoon,
     cloudSyncOnWake: cloudSyncOnWake,
+    stuMatches: stuMatchesQuery, hangulChosung: hangulChosung, cnAppendSnip: cnAppendSnip,
+    todoDate: function(){ return todoDateISO; },
     cloudState: function(){ return { dirty:cloudDirty, busy:cloudBusy, pollBusy:cloudPollBusy, fp:lastRemoteFp, pending:!!pendingRemote, pushTimer:!!cloudPushTimer }; },
     isUserEditing: isUserEditing,
     hasPatternNow: hasPatternNow,
@@ -3319,7 +3424,7 @@
     registerSW();
     if(sheetUrl() && syncToken()) setTimeout(function(){ pullCloudState(true); }, 350);
     /* 2026-12-28 — 열려 있는 동안 12초마다 최신 백업 확인(새로고침 없이 자동 반영) */
-    setInterval(function(){ if(!document.hidden) cloudPollOnce(false); }, CLOUD_POLL_MS);
+    setInterval(function(){ if(!document.hidden){ cloudPollOnce(false); renderSyncBadge(); } }, CLOUD_POLL_MS);
     /* 자정이 지나면 오늘 날짜로 다시 */
     setInterval(function(){ if(iso(new Date()) !== TODAY_ISO) location.reload(); }, 60000);
   }

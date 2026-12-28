@@ -172,6 +172,9 @@ html[data-theme="night"] .phone::before{opacity:.35}
 .live.warn i{background:var(--late-dot)}
 .live.off{color:var(--ink-3)}
 .live.off i{background:var(--ink-4)}
+.live.busy{color:var(--accent-deep)}
+.live.busy i{background:var(--amber); animation:livePulse 1s ease-in-out infinite}
+@keyframes livePulse{0%,100%{opacity:1}50%{opacity:.25}}
 .head-r{display:flex; align-items:center; gap:6px; flex:0 0 auto}
 .btn-soft{
   display:inline-flex; align-items:center; justify-content:center; gap:4px;
@@ -307,7 +310,13 @@ html[data-theme="night"] .av{background:var(--chip-bg)}
 .tchip.on{background:var(--accent-a); border-color:var(--accent-line); color:var(--rail-ink)}
 html[data-theme="night"] .tchip.on{color:#F6E3B4}
 .quad{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px 9px; margin-top:8px}
+.quad > .qcell{display:flex; flex-direction:column; gap:4px; min-width:0}
 .quad .fld>span{color:var(--accent-deep); letter-spacing:-.02em; white-space:normal; line-height:1.25}
+/* v1.1.0 — 상담 4칸 자주 쓰는 상용구 칩 (원탭 이어 붙이기 · 작은 점선 알약) */
+.snips{display:flex; flex-wrap:wrap; gap:3px; align-items:center}
+.snip{display:inline-flex; align-items:center; min-height:21px; max-width:100%; padding:3px 7px; border:1px dashed var(--line); border-radius:999px; background:var(--input-bg); color:var(--ink-3); font-family:inherit; font-size:10px; font-weight:700; line-height:1.2; white-space:normal; word-break:keep-all; text-align:left; cursor:pointer}
+.snip:hover{background:var(--accent-soft); border-color:var(--accent-line); color:var(--accent-deep)}
+.snip:active{transform:translateY(1px)}
 html[data-theme="night"] .quad .fld>span{color:var(--accent-deep)}
 .quad textarea{
   display:block; width:100%; height:56px; min-height:56px; resize:none; overflow:hidden;
@@ -359,6 +368,17 @@ html[data-theme="night"] .c-tag.t-student{color:#9CC4EE; background:#25374B; bor
    ============================================================ */
 .todo-badge{font-size:11.5px; font-weight:700; color:var(--accent-deep); background:var(--accent-a); border:1px solid var(--accent-line); border-radius:999px; padding:2px 9px; white-space:nowrap; flex:0 0 auto}
 html[data-theme="night"] .todo-badge{color:#F6E3B4}
+/* v1.1.0 — 📝 할일 날짜 넘기기 (‹ 오늘 › · 오늘이 아니면 ‘오늘로’ 칩) */
+.todo-nav{display:flex; align-items:center; gap:6px; margin:2px 0 9px; padding:5px 6px; border:1px solid var(--line); background:var(--tile); border-radius:12px}
+.todo-nav .tn-btn{width:32px; height:30px; border:1px solid var(--line); background:var(--input-bg); color:var(--ink-2); border-radius:9px; font-size:17px; font-weight:700; line-height:1; flex:0 0 auto; padding:0}
+.todo-nav .tn-btn:hover{border-color:var(--accent-line); background:var(--accent-soft); color:var(--accent-deep)}
+.todo-nav .tn-btn:active{transform:translateY(1px)}
+.todo-nav .tn-mid{flex:1 1 auto; min-width:0; display:flex; align-items:baseline; justify-content:center; gap:5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.todo-nav .tn-mid b{font-size:12.5px; font-weight:700; color:var(--ink)}
+.todo-nav .tn-dow{font-size:11px; font-weight:600; color:var(--ink-3)}
+.todo-nav .tn-today{flex:0 0 auto; border:1px solid var(--accent-line); background:var(--accent-a); color:var(--accent-deep); border-radius:999px; padding:5px 9px; font-size:11px; font-weight:700; white-space:nowrap}
+html[data-theme="night"] .todo-nav .tn-today{color:#F6E3B4}
+html[data-theme="night"] .todo-nav{background:var(--tile)}
 .todo-list{list-style:none; margin:0; padding:0}
 .todo{display:flex; align-items:flex-start; gap:9px; padding:12px 0; border-top:1px dashed var(--row-line); cursor:pointer}
 .todo:first-child{border-top:0; padding-top:1px}

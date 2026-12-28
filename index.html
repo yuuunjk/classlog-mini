@@ -7,8 +7,8 @@
 <meta name="description" content="선생님을 위한 폰 경량 학급일지 — 출결·상담·할일·안내 문구를 한 손으로, 태블릿 학급일지와 함께.">
 <meta name="theme-color" content="#FFFCF3">
 <link rel="manifest" href="manifest.json">
-<link rel="icon" type="image/png" href="icons/icon-192.png?v=1.0.0-r6">
-<link rel="apple-touch-icon" href="icons/icon-180.png?v=1.0.0-r6">
+<link rel="icon" type="image/png" href="icons/icon-192.png?v=1.1.0-r1">
+<link rel="apple-touch-icon" href="icons/icon-180.png?v=1.1.0-r1">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="미니 학급일지">
@@ -26,8 +26,8 @@
   }catch(e){}
 })();
 </script>
-<link rel="stylesheet" href="css/styles.css?v=1.0.0-r6">
-<link rel="stylesheet" href="css/lock.css?v=1.0.0-r6">
+<link rel="stylesheet" href="css/styles.css?v=1.1.0-r1">
+<link rel="stylesheet" href="css/lock.css?v=1.1.0-r1">
 </head>
 <body>
 <div class="phone" id="phone">
@@ -111,10 +111,10 @@
           <div class="topics" id="cnTopics"></div>
         </div>
         <div class="quad" id="cnQuad">
-          <label class="fld"><span data-k="0">경위</span><textarea rows="2" data-k="0"></textarea></label>
-          <label class="fld"><span data-k="1">학부모 의견</span><textarea rows="2" data-k="1"></textarea></label>
-          <label class="fld"><span data-k="2">합의 및 지도 사항</span><textarea rows="2" data-k="2"></textarea></label>
-          <label class="fld"><span data-k="3">추후 계획</span><textarea rows="2" data-k="3"></textarea></label>
+          <div class="qcell"><label class="fld"><span data-k="0">경위</span><textarea rows="2" data-k="0"></textarea></label><div class="snips" data-snip="0"></div></div>
+          <div class="qcell"><label class="fld"><span data-k="1">학부모 의견</span><textarea rows="2" data-k="1"></textarea></label><div class="snips" data-snip="1"></div></div>
+          <div class="qcell"><label class="fld"><span data-k="2">합의 및 지도 사항</span><textarea rows="2" data-k="2"></textarea></label><div class="snips" data-snip="2"></div></div>
+          <div class="qcell"><label class="fld"><span data-k="3">추후 계획</span><textarea rows="2" data-k="3"></textarea></label><div class="snips" data-snip="3"></div></div>
         </div>
         <div class="acts">
           <label class="cn-check"><input type="checkbox" id="cnFollow"><span>후속 확인 필요</span></label>
@@ -139,8 +139,14 @@
     <section class="screen" data-scr="todo" id="scrTodo">
       <section class="card todo-card">
         <div class="card-head">
-          <div class="card-title"><span class="ic">🔔</span>오늘 할 일 <span class="muted" id="todoDateLabel">—</span></div>
+          <div class="card-title"><span class="ic">🔔</span>할 일 <span class="muted" id="todoDateLabel">—</span></div>
           <span class="todo-badge" id="todoBadge">0 / 0 완료</span>
+        </div>
+        <div class="todo-nav" id="todoNav" role="group" aria-label="할 일 날짜 넘기기">
+          <button type="button" class="tn-btn" id="todoPrev" aria-label="이전 날">‹</button>
+          <span class="tn-mid"><b id="todoRel">오늘</b><span class="tn-dow" id="todoDow"></span></span>
+          <button type="button" class="tn-btn" id="todoNext" aria-label="다음 날">›</button>
+          <button type="button" class="tn-today" id="todoTodayBtn" hidden>오늘로</button>
         </div>
         <ul class="todo-list" id="todoList"></ul>
         <form class="todo-add" id="todoForm" autocomplete="off">
@@ -176,7 +182,7 @@
             <span class="lock-chip">🔒 이 폰에만 저장</span>
           </span>
         </div>
-        <label class="stu-search"><span>🔍</span><input type="search" id="stuSearch" placeholder="이름 · 번호로 찾기" aria-label="학생 찾기" autocomplete="off"></label>
+        <label class="stu-search"><span>🔍</span><input type="search" id="stuSearch" placeholder="이름 · 초성(ㄱㅈㅎ) · 번호로 찾기" aria-label="학생 찾기" autocomplete="off"></label>
         <div class="stu-chips" id="stuChips"></div>
         <div id="stuPanelWrap"></div>
       </section>
@@ -210,7 +216,7 @@
     <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="pickTitle">
       <div class="sheet-head"><h3 id="pickTitle">학생 고르기</h3><button class="sheet-x" type="button" data-close="pickSheet" aria-label="닫기">✕</button></div>
       <div class="sheet-body">
-        <label class="stu-search"><span>🔍</span><input type="search" id="pickSearch" placeholder="이름 · 번호로 찾기" aria-label="학생 찾기" autocomplete="off"></label>
+        <label class="stu-search"><span>🔍</span><input type="search" id="pickSearch" placeholder="이름 · 초성(ㄱㅈㅎ) · 번호로 찾기" aria-label="학생 찾기" autocomplete="off"></label>
         <div class="pick-list" id="pickList"></div>
       </div>
       <div class="sheet-foot" id="pickFoot" hidden><button class="btn-ghost-sm" type="button" data-close="pickSheet">취소</button><span class="sp"></span><button class="btn-save" id="pickOk" type="button">고르기</button></div>
@@ -455,7 +461,7 @@
           <p class="st-note">예시 학급(2 하늘 · 5 민준 · 9 서아 · 11 지우 · 14 도윤)은 모두 가상의 더미예요.</p>
           <div class="st-sec-title">🔄 앱</div>
           <div class="st-btns"><button class="btn-ghost-sm" id="btnWebReload" type="button">🔄 웹앱 새로고침</button></div>
-          <p class="st-note" id="stVersion">미니 학급일지 v1.0.0 · 오프라인 캐시 classlog-mini-v1.0.0-r6</p>
+          <p class="st-note" id="stVersion">미니 학급일지 v1.1.0 · 오프라인 캐시 classlog-mini-v1.1.0-r1</p>
         </div>
       </div>
     </div>
@@ -511,7 +517,7 @@
   <!-- 왼쪽: 웰컴 패널 -->
   <section class="clk-welcome" aria-label="미니 학급일지">
     <div class="clk-brand">
-      <div class="clk-logo" aria-hidden="true"><img id="appLockLogoImg" class="clk-logo-img" src="icons/icon-192.png?v=1.0.0-r6" alt="" width="58" height="58"></div>
+      <div class="clk-logo" aria-hidden="true"><img id="appLockLogoImg" class="clk-logo-img" src="icons/icon-192.png?v=1.1.0-r1" alt="" width="58" height="58"></div>
       <h1>미니 학급일지 <i class="d1"></i><i class="d2"></i><i class="d3"></i></h1>
     </div>
     <div class="clk-brand-sub" id="appLockBrandSub">2026학년도 · 선생님의 교무수첩</div>
@@ -773,6 +779,6 @@
 </div>
 
 
-<script src="js/app.js?v=1.0.0-r6"></script>
+<script src="js/app.js?v=1.1.0-r1"></script>
 </body>
 </html>

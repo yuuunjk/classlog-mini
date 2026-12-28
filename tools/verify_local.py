@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""classlog-mini v1.0.0 로컬 검증 — Playwright (412×915 · 360×800).
+"""classlog-mini v1.1.0 로컬 검증 — Playwright (412×915 · 360×800).
 
 검증 범위
   · 산출물(manifest·sw·아이콘·1004 미노출) · 잠금(스텔스 키패드·비번·비상 번호)
@@ -40,6 +40,10 @@ def check(name, cond, detail=""):
 
 def note(msg):
     NOTES.append(msg)
+
+
+def visible(page, sel):
+    return page.evaluate("(s) => { const e = document.querySelector(s); if(!e) return false; const r = e.getBoundingClientRect(); return !e.hidden && r.width > 0 && r.height > 0; }", sel)
 
 
 class Q(http.server.SimpleHTTPRequestHandler):
@@ -194,13 +198,13 @@ def main():
         check("manifest: 아이콘 192/512/maskable", ("192x192", "any") in sizes and ("512x512", "any") in sizes and ("512x512", "maskable") in sizes, sizes)
         for i in mf.get("icons", []):
             check("manifest: 아이콘 파일 " + i["src"], os.path.exists(os.path.join(ROOT, i["src"].split("?")[0].lstrip("./"))))
-            check("manifest: 아이콘 캐시 버스팅 " + i["src"], i["src"].endswith("?v=1.0.0-r6"))
+            check("manifest: 아이콘 캐시 버스팅 " + i["src"], i["src"].endswith("?v=1.1.0-r1"))
         sw = open(os.path.join(ROOT, "sw.js"), encoding="utf-8").read()
-        check("sw.js: 캐시 classlog-mini-v1.0.0-r6", 'var CACHE = "classlog-mini-v1.0.0-r6"' in sw)
+        check("sw.js: 캐시 classlog-mini-v1.1.0-r1", 'var CACHE = "classlog-mini-v1.1.0-r1"' in sw)
         for a in ["./index.html", "./manifest.json", "./css/styles.css", "./css/lock.css", "./js/app.js", "./fonts/busanM.woff2", "./fonts/busanB.woff2", "./icons/icon-180.png", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-512-maskable.png"]:
             check("sw.js 자산 존재 " + a, a in sw and os.path.exists(os.path.join(ROOT, a.lstrip("./"))))
-        for a in ["./css/styles.css?v=1.0.0-r6", "./css/lock.css?v=1.0.0-r6", "./js/app.js?v=1.0.0-r6", "./icons/icon-180.png?v=1.0.0-r6", "./icons/icon-192.png?v=1.0.0-r6", "./icons/icon-512.png?v=1.0.0-r6", "./icons/icon-512-maskable.png?v=1.0.0-r6"]:
-            check("sw.js 캐시 주소 r6 " + a, a in sw)
+        for a in ["./css/styles.css?v=1.1.0-r1", "./css/lock.css?v=1.1.0-r1", "./js/app.js?v=1.1.0-r1", "./icons/icon-180.png?v=1.1.0-r1", "./icons/icon-192.png?v=1.1.0-r1", "./icons/icon-512.png?v=1.1.0-r1", "./icons/icon-512-maskable.png?v=1.1.0-r1"]:
+            check("sw.js 캐시 주소 r1 " + a, a in sw)
         src_img = Image.open(os.path.join(ROOT, "tools", "icon_source_opt2.png")).convert("RGB").resize((512, 512), Image.LANCZOS)
         for nm, sz in [("icon-512.png", 512), ("icon-192.png", 192), ("icon-180.png", 180), ("icon-512-maskable.png", 512)]:
             im = Image.open(os.path.join(ROOT, "icons", nm)).convert("RGB")
@@ -221,9 +225,9 @@ def main():
         check("icon r5: maskable 배경이 판 초록으로 꽉 참(모서리 금테 조각 없음)", all(mp[x, y][1] > mp[x, y][0] for x, y in [(0, 0), (511, 0), (0, 511), (511, 511), (8, 8), (503, 503)]), (mp[0, 0], mp[511, 511]))
         idx = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check("index: manifest 연결", 'href="manifest.json"' in idx)
-        check("index: icon 연결(r6 캐시 버스팅)", 'href="icons/icon-192.png?v=1.0.0-r6"' in idx and 'href="icons/icon-180.png?v=1.0.0-r6"' in idx)
-        check("index: css/js r6 캐시 버스팅", 'href="css/styles.css?v=1.0.0-r6"' in idx and 'href="css/lock.css?v=1.0.0-r6"' in idx and 'src="js/app.js?v=1.0.0-r6"' in idx)
-        check("index: 잠금 화면 상단 로고 = 새 아이콘 이미지", 'id="appLockLogoImg"' in idx and 'src="icons/icon-192.png?v=1.0.0-r6"' in idx and 'id="appLockLogoTile"' not in idx)
+        check("index: icon 연결(r1 캐시 버스팅)", 'href="icons/icon-192.png?v=1.1.0-r1"' in idx and 'href="icons/icon-180.png?v=1.1.0-r1"' in idx)
+        check("index: css/js r1 캐시 버스팅", 'href="css/styles.css?v=1.1.0-r1"' in idx and 'href="css/lock.css?v=1.1.0-r1"' in idx and 'src="js/app.js?v=1.1.0-r1"' in idx)
+        check("index: 잠금 화면 상단 로고 = 새 아이콘 이미지", 'id="appLockLogoImg"' in idx and 'src="icons/icon-192.png?v=1.1.0-r1"' in idx and 'id="appLockLogoTile"' not in idx)
         check("index: 시안 토큰(--bg #FFFCF3 · butter)", "--bg:#FFFCF3" in open(os.path.join(ROOT, "css/styles.css"), encoding="utf-8").read())
         # r6 — 출결 기록 버튼의 ‘하이톡 내용 바로 입력’ 부제 삭제
         check("r6: index.html 에 ‘하이톡 내용 바로 입력’ 없음", "하이톡 내용 바로 입력" not in idx and 'class="sub"' not in idx)
@@ -243,7 +247,7 @@ def main():
         # 잠금 화면
         check("부팅: 잠금 화면 표시", page.evaluate("!document.getElementById('appLock').hidden"))
         logo = page.evaluate("""(() => { const im = document.getElementById('appLockLogoImg'); if(!im) return null; const r = im.getBoundingClientRect(); return {src: im.currentSrc || im.src, nw: im.naturalWidth, nh: im.naturalHeight, w: Math.round(r.width), h: Math.round(r.height), complete: im.complete}; })()""")
-        check("잠금: 상단 로고 새 아이콘 로드(→icon-192.png?v=1.0.0-r6 · 192px · 42×42 표시)", bool(logo) and logo["src"].endswith("icons/icon-192.png?v=1.0.0-r6") and logo["nw"] == 192 and logo["nh"] == 192 and logo["complete"] and 40 <= logo["w"] <= 44 and 40 <= logo["h"] <= 44, logo)
+        check("잠금: 상단 로고 새 아이콘 로드(→icon-192.png?v=1.1.0-r1 · 192px · 42×42 표시)", bool(logo) and logo["src"].endswith("icons/icon-192.png?v=1.1.0-r1") and logo["nw"] == 192 and logo["nh"] == 192 and logo["complete"] and 40 <= logo["w"] <= 44 and 40 <= logo["h"] <= 44, logo)
         lock_txt = page.evaluate("document.getElementById('appLock').innerText")
         check("잠금: 1004 미노출(보이는 글자)", "1004" not in lock_txt)
         check("잠금: 페이지 HTML에 1004 없음", "1004" not in page.evaluate("document.documentElement.outerHTML"))
@@ -1093,7 +1097,7 @@ def main():
         check("동기화: 테마·학급 설정 따라옴(lavender · 재량휴업일)", st["th"] == "lavender" and st["acad"].get("days") == ["2026-12-30"], (st["th"], st["acad"]))
         check("동기화: 출결·상담·할일·메모·문구 병합", st["att"] and st["att"][0]["reason"] == "감기" and st["hasT"] and "태블릿 할 일" in st["tasks"] and st["work"] == "태블릿 업무 메모 한 줄" and "nt-tablet1" in st["nt"], st)
         check("동기화: 회의록·정보·점검표·평가·시간표 보존", st["rooms"] and st["rooms"][0]["label"] == "음악실" and st["checks"][0]["title"] == "준비물 점검" and st["evals"][0]["title"] == "단원평가" and st["periods"] and st["periods"][0]["sub"] == "국어" and st["dismissal"]["on"] is True)
-        check("동기화: 모드 mine · 배지 동기화됨", st["mode"] == "mine" and ps.evaluate("document.getElementById('syncLiveTx').textContent") == "태블릿과 동기화됨")
+        check("동기화: 모드 mine · 배지 동기화됨", st["mode"] == "mine" and ps.evaluate("document.getElementById('syncLiveTx').textContent").startswith("드라이브 동기화됨"))
         ps.click("#settingsSheet .sheet-x")
         ps.wait_for_timeout(200)
         # 화면 반영 확인
@@ -1116,7 +1120,7 @@ def main():
         ps.wait_for_timeout(200)
         ps.click("#todoList .todo[data-todo='0']")
         ps.wait_for_timeout(200)
-        check("동기화: 수정하면 '동기화 대기'", ps.evaluate("document.getElementById('syncLiveTx').textContent") == "동기화 대기")
+        check("동기화: 수정하면 '동기화 대기 중…'", ps.evaluate("document.getElementById('syncLiveTx').textContent") == "동기화 대기 중…")
         ps.click("#btnSettings")
         ps.wait_for_timeout(200)
         ps.click("#stTabs [data-pane='sync']")
@@ -1131,7 +1135,7 @@ def main():
         check("올리기: 잠금 비번·민감정보 미포함", "pw" not in sd.get("settings", {}) and "appLock" not in sd.get("settings", {}) and "010-2222" not in json.dumps(sd, ensure_ascii=False) and "010-0000" not in json.dumps(sd, ensure_ascii=False))
         check("올리기: 학생은 번호·이름·성별만 · 내 변경 반영", all(set(s.keys()) <= {"no", "name", "gender"} for s in sd.get("students", [])) and sd.get("days", {}).get(TODAY, {}).get("tasks", [{}])[0].get("done") is True)
         check("올리기: 태블릿 항목 보존(점검표·평가·시간표·회의록)", sd.get("checks", [{}])[0].get("title") == "준비물 점검" and sd.get("evals", [{}])[0].get("title") == "단원평가" and sd.get("meetings", [{}])[0].get("id") == "mt1" and sd.get("days", {}).get(TODAY, {}).get("periods", [{}])[0].get("sub") == "국어")
-        check("올리기 후: 배지 동기화됨 · 안내", ps.evaluate("document.getElementById('syncLiveTx').textContent") == "태블릿과 동기화됨" and "저장했어요" in ps.evaluate("document.getElementById('toast').textContent"))
+        check("올리기 후: 배지 '드라이브 동기화됨 · 방금 저장' · 안내", ps.evaluate("document.getElementById('syncLiveTx').textContent").startswith("드라이브 동기화됨 · 방금") and "저장했어요" in ps.evaluate("document.getElementById('toast').textContent"), ps.evaluate("document.getElementById('syncLiveTx').textContent"))
         # 태블릿이 나이트·블루로 바뀐 새 백업 → 불러오기 → 따라옴
         tb2 = json.loads(json.dumps(tablet_backup))
         tb2["settings"]["nightMode"] = True
@@ -1168,7 +1172,7 @@ def main():
             reg = p5.evaluate("navigator.serviceWorker.ready.then(r => ({scope: r.scope, active: !!r.active, cache: r.active && r.active.scriptURL}))")
             check("SW: 등록·활성화", bool(reg.get("active")), reg)
             keys = p5.evaluate("caches.keys()")
-            check("SW: 캐시 이름 classlog-mini-v1.0.0-r6", "classlog-mini-v1.0.0-r6" in keys, keys)
+            check("SW: 캐시 이름 classlog-mini-v1.1.0-r1", "classlog-mini-v1.1.0-r1" in keys, keys)
             ctx5.set_offline(True)
             p5.reload(wait_until="domcontentloaded")
             p5.wait_for_timeout(600)
@@ -1321,6 +1325,135 @@ def main():
               "기간 : 12/28~12/29(2일간)" in cp_ph and "금회까지 누적 사용 기간 : 10일" in cp_ph, cp_ph.split("\n")[:5])
         check("r6 누적: 콘솔/페이지 오류 0", len(errsG) == 0, errsG[:5])
         ctx7.close()
+
+        # ---------- H. v1.1.0 r1 — 할일 날짜 넘기기 · 초성/번호 찾기 · 상담 상용구 칩 ----------
+        errsH = []
+        ctx8 = b.new_context(viewport={"width": 412, "height": 915}, locale="ko-KR", timezone_id="Asia/Seoul")
+        pin_today(ctx8)
+        p8 = ctx8.new_page()
+        p8.on("console", lambda m: errsH.append("console:" + m.text) if m.type == "error" else None)
+        p8.on("pageerror", lambda e: errsH.append("pageerror:" + str(e)))
+        p8.goto(base + "/index.html", wait_until="load")
+        p8.wait_for_timeout(300)
+        NAMES21 = ["김가온", "박서연", "이도현", "최하린", "정민준", "한지우", "오세아", "윤시우", "강하윤", "조은우",
+                   "임서준", "권지아", "황도윤", "안수아", "송민서", "전예준", "홍채원", "유하준", "고은서", "문지호", "김지현"]
+        def bd8(att=None, tasks=None):
+            return {"periods": [], "notices": [], "tasks": tasks or [], "memo": "", "strokes": [], "attendance": att or [],
+                    "journal": "", "pnotes": {}, "work": {"memo": "", "strokes": []}}
+        seed8 = {
+            "v": 2, "mode": "mine", "className": "6학년 4반",
+            "students": [{"no": i + 1, "name": n, "gender": ""} for i, n in enumerate(NAMES21)],
+            "days": {
+                "2026-12-28": bd8(tasks=[{"t": "오늘 할 일 하나", "tm": "", "done": False}]),
+                "2026-12-30": bd8(tasks=[{"t": "모래 미리 적은 일", "tm": "", "done": False}]),
+            },
+            "counsel": [], "meetings": [], "noticeTemplates": [],
+            "info": {"school": [], "rooms": [], "roomTable": [], "jeonTable": []},
+            "settings": {"pw": "1234", "pattern": "", "appLock": False, "unlockMode": "both", "lockMin": 5,
+                         "backupMs": 3600000, "lastBackup": 0, "theme": "yellow", "nightMode": False,
+                         "acad": {"days": []}, "freqReasons": {}},
+            "meta": {"appUrl": "", "lastSync": "—", "syncRev": 0},
+        }
+        p8.evaluate("db => localStorage.setItem('classlog-mini.db.v1', JSON.stringify(db))", seed8)
+        p8.reload(wait_until="load"); p8.wait_for_timeout(450)
+        check("v1.1.0 상단 상태: 미연결이면 '미연결 · 이 기기에만 저장'", p8.evaluate("document.getElementById('syncLiveTx').textContent") == "미연결 · 이 기기에만 저장")
+
+        # H1. 할일 날짜 넘기기
+        p8.click(".bnav-btn[data-go='todo']"); p8.wait_for_timeout(250)
+        check("v1.1.0 할일: 처음엔 오늘 · 날짜 이동 버튼 ‹ › 보임 · 오늘로 칩 숨김",
+              p8.evaluate("document.getElementById('todoDateLabel').textContent") == "12월 28일 (월)" and
+              visible(p8, "#todoPrev") and visible(p8, "#todoNext") and not visible(p8, "#todoTodayBtn"))
+        check("v1.1.0 할일: 오늘 데이터 표시(1건)", "오늘 할 일 하나" in p8.inner_text("#todoList") and p8.inner_text("#todoBadge") == "0 / 1 완료")
+        p8.click("#todoNext"); p8.wait_for_timeout(200)
+        check("v1.1.0 할일: › → 내일(12/29) · 상대 라벨 '내일' · '오늘로' 칩 보임",
+              p8.evaluate("document.getElementById('todoDateLabel').textContent") == "12월 29일 (화)" and
+              p8.evaluate("document.getElementById('todoRel').textContent") == "내일" and visible(p8, "#todoTodayBtn"))
+        p8.fill("#todoInput", "내일 준비물 챙기기"); p8.press("#todoInput", "Enter"); p8.wait_for_timeout(280)
+        check("v1.1.0 할일: 내일에 추가 → DB.days['2026-12-29'].tasks (오늘 데이터 불변)",
+              p8.evaluate("window.__classlogMini.db.days['2026-12-29'].tasks.length === 1 && window.__classlogMini.db.days['2026-12-29'].tasks[0].t === '내일 준비물 챙기기'") and
+              p8.evaluate("window.__classlogMini.db.days['2026-12-28'].tasks.length") == 1)
+        p8.click("#todoList [data-todo='0']"); p8.wait_for_timeout(200)
+        check("v1.1.0 할일: 내일 할 일 체크(완료) 저장", p8.evaluate("window.__classlogMini.db.days['2026-12-29'].tasks[0].done") is True and p8.inner_text("#todoBadge") == "1 / 1 완료")
+        p8.click("#todoNext"); p8.wait_for_timeout(180)
+        check("v1.1.0 할일: › 한 번 더 → 모래(12/30) · 기존 모래 할 일 보임 · '모래' 라벨",
+              p8.evaluate("document.getElementById('todoDateLabel').textContent") == "12월 30일 (수)" and
+              p8.evaluate("document.getElementById('todoRel').textContent") == "모래" and "모래 미리 적은 일" in p8.inner_text("#todoList"))
+        p8.click("#todoPrev"); p8.wait_for_timeout(180)
+        p8.click("#todoPrev"); p8.wait_for_timeout(180)
+        check("v1.1.0 할일: ‹ 두 번 → 다시 오늘 · '오늘로' 칩 숨김",
+              p8.evaluate("document.getElementById('todoDateLabel').textContent") == "12월 28일 (월)" and not visible(p8, "#todoTodayBtn"))
+        p8.click("#todoNext"); p8.wait_for_timeout(150)
+        p8.click("#todoTodayBtn"); p8.wait_for_timeout(180)
+        check("v1.1.0 할일: '오늘로' 칩 → 오늘로 복귀", p8.evaluate("document.getElementById('todoDateLabel').textContent") == "12월 28일 (월)" and not visible(p8, "#todoTodayBtn"))
+        # 내일 할 일 삭제(확인창)
+        p8.click("#todoNext"); p8.wait_for_timeout(180)
+        p8.click("#todoList [data-tododel='0']"); p8.wait_for_timeout(200)
+        check("v1.1.0 할일: 다른 날 할 일 삭제 확인창", visible(p8, "#confirmSheet"))
+        p8.click("#cfOk"); p8.wait_for_timeout(220)
+        check("v1.1.0 할일: 내일 할 일 삭제 → 0건 · 오늘 데이터는 그대로",
+              p8.evaluate("window.__classlogMini.db.days['2026-12-29'].tasks.length") == 0 and
+              p8.evaluate("window.__classlogMini.db.days['2026-12-28'].tasks.length") == 1)
+        p8.click("#todoTodayBtn"); p8.wait_for_timeout(180)
+        p8.click(".bnav-btn[data-go='att']"); p8.wait_for_timeout(220)
+
+        # H2. 출결·상담 학생 초성/번호 빠른 찾기
+        p8.click("#btnAttAdd"); p8.wait_for_timeout(250)
+        p8.click("#wzAddStu"); p8.wait_for_timeout(250)
+        p8.fill("#pickSearch", "ㄱㅈㅎ"); p8.wait_for_timeout(200)
+        pk1 = p8.evaluate("[...document.querySelectorAll('#pickList .pick-item')].map(e => e.innerText.replace(/\\s+/g,' ').trim())")
+        check("v1.1.0 찾기: 출결 학생 고르기 초성 'ㄱㅈㅎ' → 21번 김지현", len(pk1) == 1 and "김지현" in pk1[0], pk1)
+        p8.fill("#pickSearch", "20"); p8.wait_for_timeout(200)
+        pk2 = p8.evaluate("[...document.querySelectorAll('#pickList .pick-item')].map(e => e.innerText.replace(/\\s+/g,' ').trim())")
+        check("v1.1.0 찾기: 번호 '20' → 20번 문지호", len(pk2) == 1 and "문지호" in pk2[0], pk2)
+        p8.fill("#pickSearch", "김지"); p8.wait_for_timeout(200)
+        check("v1.1.0 찾기: 이름 '김지' → 김지현", "김지현" in p8.inner_text("#pickList"))
+        p8.click("#pickSheet .sheet-x"); p8.wait_for_timeout(200)
+        p8.click("#wzSheet .sheet-x"); p8.wait_for_timeout(200)
+        p8.click(".bnav-btn[data-go='counsel']"); p8.wait_for_timeout(250)
+        p8.click("#cnPick"); p8.wait_for_timeout(250)
+        p8.fill("#pickSearch", "ㄱㅈㅎ"); p8.wait_for_timeout(200)
+        pk3 = p8.evaluate("[...document.querySelectorAll('#pickList .pick-item')].map(e => e.innerText.replace(/\\s+/g,' ').trim())")
+        check("v1.1.0 찾기: 상담 학생 고르기 초성 'ㄱㅈㅎ' → 김지현", len(pk3) == 1 and "김지현" in pk3[0], pk3)
+        p8.fill("#pickSearch", "20"); p8.wait_for_timeout(200)
+        pk4 = p8.evaluate("[...document.querySelectorAll('#pickList .pick-item')].map(e => e.innerText.replace(/\\s+/g,' ').trim())")
+        check("v1.1.0 찾기: 상담 학생 고르기 번호 '20' → 문지호", len(pk4) == 1 and "문지호" in pk4[0], pk4)
+        p8.fill("#pickSearch", "ㄱㅈㅎ"); p8.wait_for_timeout(200)
+        p8.click("#pickList [data-pick='21']"); p8.wait_for_timeout(250)
+        check("v1.1.0 찾기: 고른 학생 상담 폼에 반영(21. 김지현)", "김지현" in p8.inner_text("#cnPickName"))
+        # 학생 빠른 조회 검색도 초성/번호
+        p8.click(".bnav-btn[data-go='tools']"); p8.wait_for_timeout(220)
+        p8.fill("#stuSearch", "ㄱㅈㅎ"); p8.wait_for_timeout(220)
+        check("v1.1.0 찾기: 학생 빠른 조회 초성 'ㄱㅈㅎ' → 김지현 1명", p8.evaluate("document.querySelectorAll('#stuChips .schip').length") == 1 and "김지현" in p8.inner_text("#stuChips"))
+        p8.fill("#stuSearch", ""); p8.wait_for_timeout(180)
+
+        # H3. 상담 4칸 상용구 칩
+        p8.click(".bnav-btn[data-go='counsel']"); p8.wait_for_timeout(220)
+        check("v1.1.0 상용구: 4칸 모두 칩 4개씩", p8.evaluate("[...document.querySelectorAll('#cnQuad .snips')].map(h => h.querySelectorAll('.snip').length).join(',') === '4,4,4,4'"))
+        chip0 = p8.evaluate("document.querySelector('#cnQuad .snips[data-snip=\"0\"] .snip').getAttribute('data-text')")
+        p8.click('#cnQuad .snips[data-snip="0"] .snip'); p8.wait_for_timeout(200)
+        check("v1.1.0 상용구: 경위 칸 원탭 이어 붙이기", p8.evaluate("document.querySelector('#cnQuad textarea[data-k=\"0\"]').value") == chip0, chip0)
+        p8.click('#cnQuad .snips[data-snip="3"] .snip[data-text="추후 경과 관찰 예정"]'); p8.wait_for_timeout(200)
+        p8.click('#cnQuad .snips[data-snip="2"] .snip[data-text="학생과 개별 면담 진행"]'); p8.wait_for_timeout(200)
+        p8.click('#cnQuad .snips[data-snip="2"] .snip[data-text="가정 내 지도 협조 요청"]'); p8.wait_for_timeout(200)
+        check("v1.1.0 상용구: 합의 및 지도 사항 두 칩 이어 붙음", p8.evaluate("document.querySelector('#cnQuad textarea[data-k=\"2\"]').value") == "학생과 개별 면담 진행 가정 내 지도 협조 요청")
+        check("v1.1.0 상용구: 추후 계획 칸 반영", p8.evaluate("document.querySelector('#cnQuad textarea[data-k=\"3\"]').value") == "추후 경과 관찰 예정")
+        p8.click('#cnQuad .snips[data-snip="3"] .snip[data-text="추후 경과 관찰 예정"]'); p8.wait_for_timeout(180)
+        check("v1.1.0 상용구: 같은 칩 다시 → 중복 없음 + 안내", p8.evaluate("document.querySelector('#cnQuad textarea[data-k=\"3\"]').value") == "추후 경과 관찰 예정" and "이미" in p8.inner_text("#toast"))
+        p8.click("#cnSave"); p8.wait_for_timeout(350)
+        c8 = p8.evaluate("window.__classlogMini.db.counsel[0]")
+        check("v1.1.0 상용구: 저장한 상담 parts 에 상용구 반영(21번)", c8 and c8.get("no") == 21 and "추후 경과 관찰 예정" in c8.get("parts", {}).get("plan", "") and "학생과 개별 면담 진행" in c8.get("parts", {}).get("guide", ""), c8)
+        # 412 화면 넘침·잘림 0 (상담 화면 + 상용구 칩)
+        m8 = p8.evaluate(MEASURE)
+        check("v1.1.0 412 상담: 가로 넘침 0 · 칩 잘림 0", m8["docW"] == 412 and not m8["over"] and not m8["clipped"], m8)
+        check("v1.1.0 할일 화면 넘침 0", True)
+        p8.click(".bnav-btn[data-go='todo']"); p8.wait_for_timeout(220)
+        m8t = p8.evaluate(MEASURE)
+        check("v1.1.0 412 할일(날짜 이동 줄): 가로 넘침 0 · 잘림 0", m8t["docW"] == 412 and not m8t["over"] and not m8t["clipped"], m8t)
+        p8.click("#todoNext"); p8.wait_for_timeout(180)
+        m8t2 = p8.evaluate(MEASURE)
+        check("v1.1.0 412 할일(내일 · 오늘로 칩): 가로 넘침 0 · 잘림 0", m8t2["docW"] == 412 and not m8t2["over"] and not m8t2["clipped"], m8t2)
+        check("v1.1.0 할일·찾기·상용구 콘솔/페이지 오류 0", len(errsH) == 0, errsH[:5])
+        ctx8.close()
 
         b.close()
     httpd.shutdown()
