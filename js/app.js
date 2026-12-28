@@ -1532,21 +1532,89 @@
     student: { names:["경위","학생 의견","지도 내용","추후 계획"], ph:["언제 · 무슨 일이 있었는지","학생이 한 말 · 생각","어떻게 지도했는지","다음에 확인할 일"] },
     parent: { names:["경위","학부모 의견","합의 및 지도 사항","추후 계획"], ph:["언제 · 무슨 일이 있었는지","학부모님이 하신 말씀","함께 정한 것 · 지도 방향","다음에 확인할 일"] }
   };
-  /* v1.1.0 — 상담 4칸 자주 쓰는 상용구 칩 (학급일지와 같은 문구 · 원탭 이어 붙이기) */
-  var CN_SNIPPETS = [
+  /* v1.1.0 — 상담 4칸 자주 쓰는 상용구 칩 (학급일지와 같은 문구 · 원탭 이어 붙이기)
+     v1.1.0 r2 — ⚙️ 빠른체크 편집 팝업: DB.settings.counselChips 에 저장해 학급일지 r27 과 드라이브로 동기화 */
+  var CN_SNIP_PRESETS = [
     ["수업 중 친구와 다툰 일이 있었음", "등교 시간이 늦어짐", "쉬는 시간에 다툼이 있었음", "수업 태도에 변화가 보임"],
     ["가정에서도 변화를 지켜보겠다고 하심", "학생이 속상했던 마음을 이야기함", "스스로 해결해 보고 싶다고 함", "가정 내 지도에 협조하기로 함"],
     ["학생과 개별 면담 진행", "가정 내 지도 협조 요청", "학부모님과 지속 소통하기로 함", "또래 갈등 해결 방법을 함께 연습함"],
     ["추후 경과 관찰 예정", "다음 주 다시 확인 예정", "2주 후 재상담 예정", "지속적으로 관찰하며 지원 예정"]
   ];
+  var CN_SNIP_KEYS = ["fact", "voice", "guide", "plan"];
+  var CN_SNIP_LABELS = ["경위", "의견", "지도", "추후"];
+  function cnSnipList(k){
+    var st = (DB.settings && DB.settings.counselChips) || {};
+    var key = CN_SNIP_KEYS[k];
+    if(key && Array.isArray(st[key])) return st[key].slice();
+    return (CN_SNIP_PRESETS[k] || []).slice();
+  }
+  function cnSnipSave(k, list){
+    if(!DB.settings) DB.settings = {};
+    if(!DB.settings.counselChips || typeof DB.settings.counselChips !== "object" || Array.isArray(DB.settings.counselChips)) DB.settings.counselChips = {};
+    DB.settings.counselChips[CN_SNIP_KEYS[k]] = (list || []).slice();
+    save();
+    cnSnipsPaint();
+  }
   function cnSnipsPaint(){
     var quad = $("#cnQuad"); if(!quad) return;
     $$("#cnQuad .snips").forEach(function(host){
       var k = Number(host.getAttribute("data-snip"));
-      host.innerHTML = (CN_SNIPPETS[k] || []).map(function(t){
+      host.innerHTML = cnSnipList(k).map(function(t){
         return '<button type="button" class="snip" data-cnsnip="' + k + '" data-text="' + esc(t) + '" title="눌러서 이어 붙이기">＋ ' + esc(t) + '</button>';
       }).join("");
     });
+  }
+  /* v1.1.0 r2 — ⚙️ 상담 빠른체크 편집 팝업 (4칸 문구 한꺼번에 보기 · 추가 · 삭제 · 기본값 복원) */
+  function cnChipEditPaint(){
+    var body = $("#cnChipBody"); if(!body) return;
+    body.innerHTML = CN_SNIP_KEYS.map(function(_, k){
+      var list = cnSnipList(k);
+      var rows = list.length ? list.map(function(t, i){
+        return '<div class="cnchip-row"><span class="t">' + esc(t) + '</span>' +
+          '<button type="button" class="x" data-cnchipdel="' + k + '|' + i + '" aria-label="' + esc(t) + ' 삭제" title="삭제">✕</button></div>';
+      }).join("") : '<p class="cnchip-empty">문구가 없어요 · 아래에서 추가해 주세요</p>';
+      return '<section class="cnchip-sec">' +
+        '<div class="cnchip-sec-head"><b>' + CN_SNIP_LABELS[k] + '</b><span class="n">' + list.length + '개</span></div>' +
+        '<div class="cnchip-list">' + rows + '</div>' +
+        '<div class="cnchip-add"><input type="text" id="cnChipIn' + k + '" data-cnchipin="' + k + '" maxlength="60" placeholder="' + CN_SNIP_LABELS[k] + '에 넣을 새 문구" aria-label="' + CN_SNIP_LABELS[k] + ' 새 문구">' +
+        '<button type="button" data-cnchipadd="' + k + '">＋ 추가</button></div>' +
+      '</section>';
+    }).join("");
+  }
+  function cnChipEditOpen(){
+    cnChipEditPaint();
+    openSheet("cnChipSheet");
+  }
+  function cnChipAdd(k){
+    var inp = $("#cnChipIn" + k); if(!inp) return;
+    var v = String(inp.value || "").replace(/\s+/g, " ").trim();
+    if(!v){ inp.focus(); return; }
+    var list = cnSnipList(k);
+    if(list.indexOf(v) >= 0){ toast("‘" + v + "’ 는 이미 있어요"); inp.value = ""; inp.focus(); return; }
+    list.push(v);
+    cnSnipSave(k, list);
+    cnChipEditPaint();
+    var ni = $("#cnChipIn" + k); if(ni) ni.focus();
+    toast(CN_SNIP_LABELS[k] + " 빠른체크에 ‘" + v + "’ 를 더했어요");
+  }
+  function cnChipDel(k, i){
+    var list = cnSnipList(k);
+    if(i < 0 || i >= list.length) return;
+    var name = list[i];
+    list.splice(i, 1);
+    cnSnipSave(k, list);
+    cnChipEditPaint();
+    toast("‘" + name + "’ 를 빠른체크에서 지웠어요");
+  }
+  function cnChipRestoreDefaults(){
+    var d = {};
+    CN_SNIP_KEYS.forEach(function(key, k){ d[key] = CN_SNIP_PRESETS[k].slice(); });
+    if(!DB.settings) DB.settings = {};
+    DB.settings.counselChips = d;
+    save();
+    cnSnipsPaint();
+    cnChipEditPaint();
+    toast("빠른체크를 기본 문구로 되돌렸어요");
   }
   function cnAppendSnip(k, text){
     var quad = $("#cnQuad"); if(!quad) return;
@@ -2501,6 +2569,15 @@
         if(remoteNewer || !Array.isArray(DB.settings.freqReasons[k])) DB.settings.freqReasons[k] = arr.map(String);
       });
     }
+    /* r2 — ⚙️ 빠른체크 편집에서 바꾼 상담 4칸 문구도 학급일지와 주고받아요 (더 나중에 저장된 백업 쪽을 따라요) */
+    if(rem.counselChips && typeof rem.counselChips === "object" && !Array.isArray(rem.counselChips)){
+      DB.settings.counselChips = DB.settings.counselChips || {};
+      ["fact","voice","guide","plan"].forEach(function(k){
+        var arr = rem.counselChips[k];
+        if(!Array.isArray(arr)) return;
+        if(remoteNewer || !Array.isArray(DB.settings.counselChips[k])) DB.settings.counselChips[k] = arr.map(String);
+      });
+    }
     if(Number(rem.lockMin) > 0) DB.settings.lockMin = Number(rem.lockMin);
     if(Number(rem.backupMs) > 0) DB.settings.backupMs = Number(rem.backupMs);
     /* 잠금 비번·패턴·잠금 방식은 백업에 없고, 있어도 받지 않아요 */
@@ -2792,17 +2869,21 @@
     if(!box || !line) return;
     var dots = Array.prototype.slice.call(box.querySelectorAll(".pat-dot"));
     var seq = [], drawing = false, resetTimer = 0;
+    /* v1.1.0 r2 — 패턴판을 줄이면서(SVG viewBox 192) 선 좌표도 viewBox 기준으로 계산해
+       점 가운데와 선이 늘 정확히 맞도록 viewBox 너비를 그대로 읽어요 */
+    var svgEl = line.ownerSVGElement;
+    var vb = (svgEl && svgEl.viewBox && svgEl.viewBox.baseVal && svgEl.viewBox.baseVal.width) || 192;
     function centerOf(idx){
       var br = box.getBoundingClientRect(), dr = dots[idx].getBoundingClientRect();
       if(!br.width || !br.height) return [0, 0];
-      return [((dr.left + dr.width/2 - br.left) / br.width) * 236, ((dr.top + dr.height/2 - br.top) / br.height) * 236];
+      return [((dr.left + dr.width/2 - br.left) / br.width) * vb, ((dr.top + dr.height/2 - br.top) / br.height) * vb];
     }
     function redraw(px, py){
       dots.forEach(function(d, idx){ d.classList.toggle("on", seq.indexOf(idx) !== -1); });
       var pts = seq.map(function(idx){ var c = centerOf(idx); return c[0].toFixed(1) + "," + c[1].toFixed(1); });
       if(drawing && px != null && seq.length){
         var br = box.getBoundingClientRect();
-        if(br.width && br.height) pts.push((((px - br.left) / br.width) * 236).toFixed(1) + "," + (((py - br.top) / br.height) * 236).toFixed(1));
+        if(br.width && br.height) pts.push((((px - br.left) / br.width) * vb).toFixed(1) + "," + (((py - br.top) / br.height) * vb).toFixed(1));
       }
       line.setAttribute("points", pts.join(" "));
     }
@@ -2810,6 +2891,7 @@
       for(var i = 0; i < dots.length; i++){
         var r = dots[i].getBoundingClientRect();
         var cx = r.left + r.width/2, cy = r.top + r.height/2;
+        /* 점 상자 40px 기준 24px 반경(지름 48px) — 한 손 엄지로 이어 그리기 편한 터치 판정 */
         var rad = Math.max(24, r.width * 0.56);
         if((x-cx)*(x-cx) + (y-cy)*(y-cy) <= rad*rad) return i;
       }
@@ -3094,6 +3176,25 @@
       if(!sn) return;
       e.preventDefault();
       cnAppendSnip(Number(sn.getAttribute("data-cnsnip")), sn.getAttribute("data-text"));
+    });
+    /* v1.1.0 r2 — 상담 빠른체크 편집 팝업 */
+    if($("#cnChipEdit")) $("#cnChipEdit").addEventListener("click", cnChipEditOpen);
+    if($("#cnChipBody")){
+      $("#cnChipBody").addEventListener("click", function(e){
+        var d = e.target.closest("[data-cnchipdel]");
+        if(d){ var p = d.getAttribute("data-cnchipdel").split("|"); cnChipDel(Number(p[0]), Number(p[1])); return; }
+        var a = e.target.closest("[data-cnchipadd]");
+        if(a){ cnChipAdd(Number(a.getAttribute("data-cnchipadd"))); return; }
+      });
+      $("#cnChipBody").addEventListener("keydown", function(e){
+        if(e.key !== "Enter") return;
+        var inp = e.target.closest("[data-cnchipin]"); if(!inp) return;
+        e.preventDefault();
+        cnChipAdd(Number(inp.getAttribute("data-cnchipin")));
+      });
+    }
+    if($("#cnChipRestore")) $("#cnChipRestore").addEventListener("click", function(){
+      askConfirm("빠른체크 기본값 복원", "상담 4칸 빠른체크를 처음 기본 문구로 되돌려요. 지금 바꾼 문구는 사라져요.", function(){ cnChipRestoreDefaults(); }, "복원", "↩️");
     });
     $("#cnSave").addEventListener("click", saveCounsel);
     $("#cnCancel").addEventListener("click", function(){ if(cn.editId != null) toast("수정을 취소했어요"); resetCounselForm(); });
@@ -3397,6 +3498,7 @@
     cloudPushSoon: cloudPushSoon,
     cloudSyncOnWake: cloudSyncOnWake,
     stuMatches: stuMatchesQuery, hangulChosung: hangulChosung, cnAppendSnip: cnAppendSnip,
+    cnSnipList: cnSnipList, cnChipEditOpen: cnChipEditOpen, cnChipRestoreDefaults: cnChipRestoreDefaults,
     todoDate: function(){ return todoDateISO; },
     cloudState: function(){ return { dirty:cloudDirty, busy:cloudBusy, pollBusy:cloudPollBusy, fp:lastRemoteFp, pending:!!pendingRemote, pushTimer:!!cloudPushTimer }; },
     isUserEditing: isUserEditing,

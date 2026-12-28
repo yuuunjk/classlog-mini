@@ -198,12 +198,12 @@ def main():
         check("manifest: 아이콘 192/512/maskable", ("192x192", "any") in sizes and ("512x512", "any") in sizes and ("512x512", "maskable") in sizes, sizes)
         for i in mf.get("icons", []):
             check("manifest: 아이콘 파일 " + i["src"], os.path.exists(os.path.join(ROOT, i["src"].split("?")[0].lstrip("./"))))
-            check("manifest: 아이콘 캐시 버스팅 " + i["src"], i["src"].endswith("?v=1.1.0-r1"))
+            check("manifest: 아이콘 캐시 버스팅 " + i["src"], i["src"].endswith("?v=1.1.0-r2"))
         sw = open(os.path.join(ROOT, "sw.js"), encoding="utf-8").read()
-        check("sw.js: 캐시 classlog-mini-v1.1.0-r1", 'var CACHE = "classlog-mini-v1.1.0-r1"' in sw)
+        check("sw.js: 캐시 classlog-mini-v1.1.0-r2", 'var CACHE = "classlog-mini-v1.1.0-r2"' in sw)
         for a in ["./index.html", "./manifest.json", "./css/styles.css", "./css/lock.css", "./js/app.js", "./fonts/busanM.woff2", "./fonts/busanB.woff2", "./icons/icon-180.png", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-512-maskable.png"]:
             check("sw.js 자산 존재 " + a, a in sw and os.path.exists(os.path.join(ROOT, a.lstrip("./"))))
-        for a in ["./css/styles.css?v=1.1.0-r1", "./css/lock.css?v=1.1.0-r1", "./js/app.js?v=1.1.0-r1", "./icons/icon-180.png?v=1.1.0-r1", "./icons/icon-192.png?v=1.1.0-r1", "./icons/icon-512.png?v=1.1.0-r1", "./icons/icon-512-maskable.png?v=1.1.0-r1"]:
+        for a in ["./css/styles.css?v=1.1.0-r2", "./css/lock.css?v=1.1.0-r2", "./js/app.js?v=1.1.0-r2", "./icons/icon-180.png?v=1.1.0-r2", "./icons/icon-192.png?v=1.1.0-r2", "./icons/icon-512.png?v=1.1.0-r2", "./icons/icon-512-maskable.png?v=1.1.0-r2"]:
             check("sw.js 캐시 주소 r1 " + a, a in sw)
         src_img = Image.open(os.path.join(ROOT, "tools", "icon_source_opt2.png")).convert("RGB").resize((512, 512), Image.LANCZOS)
         for nm, sz in [("icon-512.png", 512), ("icon-192.png", 192), ("icon-180.png", 180), ("icon-512-maskable.png", 512)]:
@@ -225,9 +225,9 @@ def main():
         check("icon r5: maskable 배경이 판 초록으로 꽉 참(모서리 금테 조각 없음)", all(mp[x, y][1] > mp[x, y][0] for x, y in [(0, 0), (511, 0), (0, 511), (511, 511), (8, 8), (503, 503)]), (mp[0, 0], mp[511, 511]))
         idx = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check("index: manifest 연결", 'href="manifest.json"' in idx)
-        check("index: icon 연결(r1 캐시 버스팅)", 'href="icons/icon-192.png?v=1.1.0-r1"' in idx and 'href="icons/icon-180.png?v=1.1.0-r1"' in idx)
-        check("index: css/js r1 캐시 버스팅", 'href="css/styles.css?v=1.1.0-r1"' in idx and 'href="css/lock.css?v=1.1.0-r1"' in idx and 'src="js/app.js?v=1.1.0-r1"' in idx)
-        check("index: 잠금 화면 상단 로고 = 새 아이콘 이미지", 'id="appLockLogoImg"' in idx and 'src="icons/icon-192.png?v=1.1.0-r1"' in idx and 'id="appLockLogoTile"' not in idx)
+        check("index: icon 연결(r1 캐시 버스팅)", 'href="icons/icon-192.png?v=1.1.0-r2"' in idx and 'href="icons/icon-180.png?v=1.1.0-r2"' in idx)
+        check("index: css/js r1 캐시 버스팅", 'href="css/styles.css?v=1.1.0-r2"' in idx and 'href="css/lock.css?v=1.1.0-r2"' in idx and 'src="js/app.js?v=1.1.0-r2"' in idx)
+        check("index: 잠금 화면 상단 로고 = 새 아이콘 이미지", 'id="appLockLogoImg"' in idx and 'src="icons/icon-192.png?v=1.1.0-r2"' in idx and 'id="appLockLogoTile"' not in idx)
         check("index: 시안 토큰(--bg #FFFCF3 · butter)", "--bg:#FFFCF3" in open(os.path.join(ROOT, "css/styles.css"), encoding="utf-8").read())
         # r6 — 출결 기록 버튼의 ‘하이톡 내용 바로 입력’ 부제 삭제
         check("r6: index.html 에 ‘하이톡 내용 바로 입력’ 없음", "하이톡 내용 바로 입력" not in idx and 'class="sub"' not in idx)
@@ -247,7 +247,7 @@ def main():
         # 잠금 화면
         check("부팅: 잠금 화면 표시", page.evaluate("!document.getElementById('appLock').hidden"))
         logo = page.evaluate("""(() => { const im = document.getElementById('appLockLogoImg'); if(!im) return null; const r = im.getBoundingClientRect(); return {src: im.currentSrc || im.src, nw: im.naturalWidth, nh: im.naturalHeight, w: Math.round(r.width), h: Math.round(r.height), complete: im.complete}; })()""")
-        check("잠금: 상단 로고 새 아이콘 로드(→icon-192.png?v=1.1.0-r1 · 192px · 42×42 표시)", bool(logo) and logo["src"].endswith("icons/icon-192.png?v=1.1.0-r1") and logo["nw"] == 192 and logo["nh"] == 192 and logo["complete"] and 40 <= logo["w"] <= 44 and 40 <= logo["h"] <= 44, logo)
+        check("잠금: 상단 로고 새 아이콘 로드(→icon-192.png?v=1.1.0-r2 · 192px · 42×42 표시)", bool(logo) and logo["src"].endswith("icons/icon-192.png?v=1.1.0-r2") and logo["nw"] == 192 and logo["nh"] == 192 and logo["complete"] and 40 <= logo["w"] <= 44 and 40 <= logo["h"] <= 44, logo)
         lock_txt = page.evaluate("document.getElementById('appLock').innerText")
         check("잠금: 1004 미노출(보이는 글자)", "1004" not in lock_txt)
         check("잠금: 페이지 HTML에 1004 없음", "1004" not in page.evaluate("document.documentElement.outerHTML"))
@@ -257,12 +257,12 @@ def main():
         page.wait_for_timeout(180)
         check("잠금: 패턴 탭 전환(패턴판 보이고 비번판 숨김)", page.evaluate("!document.getElementById('appLockPatWrap').hidden && document.getElementById('appLockPinWrap').hidden"))
         check("잠금: 패턴 점 실제 표시", page.evaluate("document.querySelector('#appLockPatBox .pat-dot span').getBoundingClientRect().width >= 20"))
-        check("잠금: 패턴 점 가운데 정렬(점 46px · span 중심=점 중심 · flex · place-items center · touch-action none)", page.evaluate("""(() => {
+        check("잠금: 패턴 점 가운데 정렬(점 40px · span 중심=점 중심 · flex · place-items center · touch-action none)", page.evaluate("""(() => {
           const box = document.getElementById('appLockPatBox');
           const dots = [...box.querySelectorAll('.pat-dot')];
           const ok = dots.length === 9 && dots.every(d => {
             const r = d.getBoundingClientRect(), sp = d.querySelector('span').getBoundingClientRect();
-            return Math.abs(r.width - 46) < 0.6 && Math.abs((sp.left + sp.width / 2) - (r.left + r.width / 2)) < 0.6 && Math.abs((sp.top + sp.height / 2) - (r.top + r.height / 2)) < 0.6 && getComputedStyle(d).display === 'flex';
+            return Math.abs(r.width - 40) < 0.6 && Math.abs((sp.left + sp.width / 2) - (r.left + r.width / 2)) < 0.6 && Math.abs((sp.top + sp.height / 2) - (r.top + r.height / 2)) < 0.6 && getComputedStyle(d).display === 'flex';
           });
           return ok && getComputedStyle(box).touchAction === 'none' && getComputedStyle(box.querySelector('.pat-grid')).placeItems === 'center';
         })()"""))
@@ -845,12 +845,12 @@ def main():
         page.click("#stPatBtn")
         page.wait_for_timeout(300)
         check("패턴 등록 시트 열림", page.evaluate("!document.getElementById('patSheet').hidden"))
-        check("패턴 등록 패드: 점 46px·가운데 정렬", page.evaluate("""(() => {
+        check("패턴 등록 패드: 점 40px·가운데 정렬", page.evaluate("""(() => {
           const box = document.getElementById('patBox');
           const dots = [...box.querySelectorAll('.pat-dot')];
           return dots.length === 9 && dots.every(d => {
             const r = d.getBoundingClientRect(), sp = d.querySelector('span').getBoundingClientRect();
-            return Math.abs(r.width - 46) < 0.6 && Math.abs((sp.left + sp.width / 2) - (r.left + r.width / 2)) < 0.6 && Math.abs((sp.top + sp.height / 2) - (r.top + r.height / 2)) < 0.6;
+            return Math.abs(r.width - 40) < 0.6 && Math.abs((sp.left + sp.width / 2) - (r.left + r.width / 2)) < 0.6 && Math.abs((sp.top + sp.height / 2) - (r.top + r.height / 2)) < 0.6;
           }) && getComputedStyle(box).touchAction === 'none';
         })()"""))
         drag_pat(page, "#patBox", [0, 1, 2, 5])
@@ -1172,7 +1172,7 @@ def main():
             reg = p5.evaluate("navigator.serviceWorker.ready.then(r => ({scope: r.scope, active: !!r.active, cache: r.active && r.active.scriptURL}))")
             check("SW: 등록·활성화", bool(reg.get("active")), reg)
             keys = p5.evaluate("caches.keys()")
-            check("SW: 캐시 이름 classlog-mini-v1.1.0-r1", "classlog-mini-v1.1.0-r1" in keys, keys)
+            check("SW: 캐시 이름 classlog-mini-v1.1.0-r2", "classlog-mini-v1.1.0-r2" in keys, keys)
             ctx5.set_offline(True)
             p5.reload(wait_until="domcontentloaded")
             p5.wait_for_timeout(600)
@@ -1454,6 +1454,59 @@ def main():
         check("v1.1.0 412 할일(내일 · 오늘로 칩): 가로 넘침 0 · 잘림 0", m8t2["docW"] == 412 and not m8t2["over"] and not m8t2["clipped"], m8t2)
         check("v1.1.0 할일·찾기·상용구 콘솔/페이지 오류 0", len(errsH) == 0, errsH[:5])
         ctx8.close()
+
+        # ---------- I. v1.1.0 r2 — 패턴판 한 손 크기 축소(192·188px) · 상담 빠른체크 편집 팝업 ----------
+        errsI = []
+        ctx9 = b.new_context(viewport={"width": 412, "height": 915}, locale="ko-KR", timezone_id="Asia/Seoul", has_touch=True, is_mobile=True)
+        pin_today(ctx9)
+        p9 = ctx9.new_page()
+        p9.on("console", lambda m: errsI.append("console:" + m.text) if m.type == "error" else None)
+        p9.on("pageerror", lambda e: errsI.append("pageerror:" + str(e)))
+        p9.goto(base + "/index.html", wait_until="load")
+        p9.wait_for_timeout(300)
+        seed9 = json.loads(json.dumps(seed8))
+        seed9["settings"]["appLock"] = False
+        seed9["settings"]["pattern"] = "0124"
+        seed9["settings"]["pw"] = "1234"
+        p9.evaluate("db => localStorage.setItem('classlog-mini.db.v1', JSON.stringify(db))", seed9)
+        p9.reload(wait_until="load"); p9.wait_for_timeout(450)
+        # 잠금 화면 패턴판 192px · viewBox 192 · 점 정렬
+        p9.click("#btnLock"); p9.wait_for_timeout(300)
+        gp = p9.evaluate("""() => { const b = document.getElementById('appLockPatBox'); const r = b.getBoundingClientRect();
+            const vb = document.querySelector('#appLockPatLine').ownerSVGElement.viewBox.baseVal.width;
+            const dots = [...b.querySelectorAll('.pat-dot')].map(d => { const dr = d.getBoundingClientRect(); return [dr.left + dr.width/2, dr.top + dr.height/2, dr.width]; });
+            let err = 0; dots.forEach((d, i) => { const ex = r.left + r.width * (2*(i%3)+1)/6, ey = r.top + r.height * (2*(Math.floor(i/3))+1)/6; err = Math.max(err, Math.abs(d[0]-ex), Math.abs(d[1]-ey)); });
+            return {w: r.width, h: r.height, vb: vb, err: err, dot: dots[0][2]}; }""")
+        check("r2 잠금 패턴판 192×192 · viewBox 192 · 점 40px", abs(gp["w"] - 192) < 0.6 and abs(gp["h"] - 192) < 0.6 and gp["vb"] == 192 and abs(gp["dot"] - 40) < 0.6, gp)
+        check("r2 잠금 패턴판 점 정렬 오차 0px", gp["err"] <= 0.3, gp["err"])
+        drag_pat(p9, "#appLockPatBox", [0, 1, 2, 4])
+        check("r2 패턴 0124 드래그로 잠금 해제", p9.evaluate("document.getElementById('appLock').hidden === true"))
+        # 설정 등록판 192px
+        p9.click("#btnSettings"); p9.wait_for_timeout(250)
+        p9.click("#stTabs [data-pane='class']"); p9.wait_for_timeout(180)
+        p9.click("#stPatBtn"); p9.wait_for_timeout(280)
+        gp2 = p9.evaluate("(() => { const r = document.getElementById('patBox').getBoundingClientRect(); return [r.width, r.height]; })()")
+        check("r2 설정 등록판 192×192", abs(gp2[0] - 192) < 0.6 and abs(gp2[1] - 192) < 0.6, gp2)
+        p9.click("#patSheet .cf-btns [data-close='patSheet']"); p9.wait_for_timeout(150)
+        p9.click("#settingsSheet .sheet-x"); p9.wait_for_timeout(180)
+        # 상담 빠른체크 편집 팝업
+        p9.click(".bnav-btn[data-go='counsel']"); p9.wait_for_timeout(260)
+        check("r2 상담 헤더 ⚙️ 빠른체크 버튼 1곳", p9.evaluate("document.querySelectorAll('.cn-chip-btn').length === 1 && !!document.querySelector('#counselCard .card-head #cnChipEdit')"))
+        p9.click("#cnChipEdit"); p9.wait_for_timeout(250)
+        check("r2 빠른체크 팝업 열림 · 4칸", p9.evaluate("!document.getElementById('cnChipSheet').hidden && [...document.querySelectorAll('#cnChipBody .cnchip-sec b')].map(e => e.textContent).join(',') === '경위,의견,지도,추후'"))
+        p9.fill("#cnChipIn0", "새 경위 문구"); p9.click('#cnChipBody [data-cnchipadd="0"]'); p9.wait_for_timeout(240)
+        check("r2 팝업 추가 → 칩·아래 4칸 즉시 반영", p9.evaluate("document.querySelectorAll('#cnQuad .snips[data-snip=\"0\"] .snip').length === 5 && window.__classlogMini.db.settings.counselChips.fact.slice(-1)[0] === '새 경위 문구'"))
+        p9.click('#cnChipBody [data-cnchipdel="1|0"]'); p9.wait_for_timeout(220)
+        check("r2 팝업 삭제 → 아래 4칸 즉시 반영", p9.evaluate("document.querySelectorAll('#cnQuad .snips[data-snip=\"1\"] .snip').length === 3 && !window.__classlogMini.db.settings.counselChips.voice.includes('가정에서도 변화를 지켜보겠다고 하심')"))
+        p9.click("#cnChipRestore"); p9.wait_for_timeout(220)
+        check("r2 기본값 복원 확인창", visible(p9, "#confirmSheet"))
+        p9.click("#cfOk"); p9.wait_for_timeout(280)
+        check("r2 기본값 복원 → 4칸 × 4개", p9.evaluate("[...document.querySelectorAll('#cnQuad .snips')].map(h => h.querySelectorAll('.snip').length).join(',') === '4,4,4,4'"))
+        p9.click("#cnChipSheet .sheet-foot [data-close='cnChipSheet']"); p9.wait_for_timeout(180)
+        m9 = p9.evaluate(MEASURE)
+        check("r2 412 상담(빠른체크 버튼) 넘침 0", m9["docW"] == 412 and not m9["over"] and not m9["clipped"], m9)
+        check("r2 패턴·빠른체크 콘솔/페이지 오류 0", len(errsI) == 0, errsI[:5])
+        ctx9.close()
 
         b.close()
     httpd.shutdown()

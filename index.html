@@ -7,8 +7,8 @@
 <meta name="description" content="선생님을 위한 폰 경량 학급일지 — 출결·상담·할일·안내 문구를 한 손으로, 태블릿 학급일지와 함께.">
 <meta name="theme-color" content="#FFFCF3">
 <link rel="manifest" href="manifest.json">
-<link rel="icon" type="image/png" href="icons/icon-192.png?v=1.1.0-r1">
-<link rel="apple-touch-icon" href="icons/icon-180.png?v=1.1.0-r1">
+<link rel="icon" type="image/png" href="icons/icon-192.png?v=1.1.0-r2">
+<link rel="apple-touch-icon" href="icons/icon-180.png?v=1.1.0-r2">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="미니 학급일지">
@@ -26,8 +26,8 @@
   }catch(e){}
 })();
 </script>
-<link rel="stylesheet" href="css/styles.css?v=1.1.0-r1">
-<link rel="stylesheet" href="css/lock.css?v=1.1.0-r1">
+<link rel="stylesheet" href="css/styles.css?v=1.1.0-r2">
+<link rel="stylesheet" href="css/lock.css?v=1.1.0-r2">
 </head>
 <body>
 <div class="phone" id="phone">
@@ -82,7 +82,10 @@
       <section class="card reg-card" id="counselCard">
         <div class="card-head">
           <div class="card-title"><span class="ic">💬</span><span id="cnFormTitle">빠른 상담 등록</span></div>
-          <span class="badge-soft" id="cnDateBadge">오늘 —</span>
+          <span class="head-r2">
+            <button class="link-btn cn-chip-btn" id="cnChipEdit" type="button" title="상담 4칸 빠른체크 문구 추가·삭제">⚙️ 빠른체크</button>
+            <span class="badge-soft" id="cnDateBadge">오늘 —</span>
+          </span>
         </div>
         <button class="pick" id="cnPick" type="button">
           <span class="av" id="cnPickAv">?</span>
@@ -461,7 +464,7 @@
           <p class="st-note">예시 학급(2 하늘 · 5 민준 · 9 서아 · 11 지우 · 14 도윤)은 모두 가상의 더미예요.</p>
           <div class="st-sec-title">🔄 앱</div>
           <div class="st-btns"><button class="btn-ghost-sm" id="btnWebReload" type="button">🔄 웹앱 새로고침</button></div>
-          <p class="st-note" id="stVersion">미니 학급일지 v1.1.0 · 오프라인 캐시 classlog-mini-v1.1.0-r1</p>
+          <p class="st-note" id="stVersion">미니 학급일지 v1.1.0 · 오프라인 캐시 classlog-mini-v1.1.0-r2</p>
         </div>
       </div>
     </div>
@@ -484,7 +487,7 @@
       <h3 id="patTitle">〰️ 패턴 등록</h3>
       <p class="pat-step" id="patStep">원하는 패턴을 그려 주세요 (점 4개 이상)</p>
       <div class="pat-box" id="patBox">
-        <svg class="pat-svg" viewBox="0 0 236 236" aria-hidden="true"><polyline id="patLine" points="" fill="none" stroke="var(--clk-pat-line, #A68B76)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity=".6"/></svg>
+        <svg class="pat-svg" viewBox="0 0 192 192" aria-hidden="true"><polyline id="patLine" points="" fill="none" stroke="var(--clk-pat-line, #A68B76)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" opacity=".6"/></svg>
         <div class="pat-grid">
           <div class="pat-dot"><span></span></div><div class="pat-dot"><span></span></div><div class="pat-dot"><span></span></div>
           <div class="pat-dot"><span></span></div><div class="pat-dot"><span></span></div><div class="pat-dot"><span></span></div>
@@ -493,6 +496,16 @@
       </div>
       <p class="pat-err" id="patErr" role="alert"></p>
       <div class="cf-btns"><button class="btn-ghost-sm" type="button" data-close="patSheet">닫기</button></div>
+    </div>
+  </div>
+
+  <!-- ================= 시트: 상담 4칸 빠른체크 편집 (v1.1.0 r2) ================= -->
+  <div class="sheet" id="cnChipSheet" hidden>
+    <div class="sheet-back" data-close="cnChipSheet"></div>
+    <div class="sheet-card cnchip-card" role="dialog" aria-modal="true" aria-labelledby="cnChipTitle">
+      <div class="sheet-head"><h3 id="cnChipTitle">⚙️ 상담 빠른체크 편집</h3><button class="sheet-x" type="button" data-close="cnChipSheet" aria-label="닫기">✕</button></div>
+      <div class="sheet-body cnchip-body" id="cnChipBody"></div>
+      <div class="sheet-foot"><button class="btn-ghost-sm cnchip-restore" id="cnChipRestore" type="button">↩️ 기본값 복원</button><span class="sp"></span><button class="btn-save" type="button" data-close="cnChipSheet">완료</button></div>
     </div>
   </div>
 
@@ -517,7 +530,7 @@
   <!-- 왼쪽: 웰컴 패널 -->
   <section class="clk-welcome" aria-label="미니 학급일지">
     <div class="clk-brand">
-      <div class="clk-logo" aria-hidden="true"><img id="appLockLogoImg" class="clk-logo-img" src="icons/icon-192.png?v=1.1.0-r1" alt="" width="58" height="58"></div>
+      <div class="clk-logo" aria-hidden="true"><img id="appLockLogoImg" class="clk-logo-img" src="icons/icon-192.png?v=1.1.0-r2" alt="" width="58" height="58"></div>
       <h1>미니 학급일지 <i class="d1"></i><i class="d2"></i><i class="d3"></i></h1>
     </div>
     <div class="clk-brand-sub" id="appLockBrandSub">2026학년도 · 선생님의 교무수첩</div>
@@ -755,8 +768,8 @@
         <!-- 패턴 입력 -->
         <section class="clk-pane" id="appLockPatWrap" role="tabpanel" aria-label="패턴 입력" hidden>
           <div class="pat-box" id="appLockPatBox">
-            <svg class="pat-svg" viewBox="0 0 236 236" aria-hidden="true">
-              <polyline id="appLockPatLine" points="" fill="none" stroke="var(--clk-pat-line)" stroke-width="7.3" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/>
+            <svg class="pat-svg" viewBox="0 0 192 192" aria-hidden="true">
+              <polyline id="appLockPatLine" points="" fill="none" stroke="var(--clk-pat-line)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/>
             </svg>
             <div class="pat-grid">
               <div class="pat-dot"><span></span></div><div class="pat-dot"><span></span></div><div class="pat-dot"><span></span></div>
@@ -779,6 +792,6 @@
 </div>
 
 
-<script src="js/app.js?v=1.1.0-r1"></script>
+<script src="js/app.js?v=1.1.0-r2"></script>
 </body>
 </html>
