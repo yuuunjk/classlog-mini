@@ -498,14 +498,29 @@
     if(s && e && e >= s) return { start: s, end: e };
     return null;
   }
+  /* r6 — 체험학습 기록 해석 보강: 옛 형식(전일체험/반일체험 접두어 없음 · field* 속성 없음)과
+     날짜 표기(26.12.28. / 2026-12-28) 모두 읽어요. trip = { start, end, days, dest, kind } */
+  var FIELD_RANGE_RE = /(\d{2,4})[.\-](\d{1,2})[.\-](\d{1,2})\.?\s*~\s*(\d{2,4})[.\-](\d{1,2})[.\-](\d{1,2})\.?/;
+  function fieldTokIso(y, m, d){
+    y = String(y || ""); if(y.length === 2) y = "20" + y;
+    var mm = Number(m), dd = Number(d), yy = Number(y);
+    if(!(yy >= 2000 && yy <= 2100 && mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31)) return null;
+    return y + "-" + pad(mm) + "-" + pad(dd);
+  }
   function parseFieldRecord(a){
     var s = String((a && a.sub) || "");
-    var m = s.match(/^(전일체험|반일체험)\s*·\s*(\d{2,4}\.\d{1,2}\.\d{1,2}\.?)\s*~\s*(\d{2,4}\.\d{1,2}\.\d{1,2}\.?)/);
-    if(!m) return null;
-    var days = (a && a.fieldDays != null && Number(a.fieldDays) > 0) ? String(a.fieldDays)
-             : ((/\(([\d.]+)일간/.exec(s) || [])[1] || "1");
+    var m = s.match(/^\s*(전일체험|반일체험)\s*·\s*/);
+    var kind = m ? m[1] : (s.indexOf("반일") >= 0 ? "반일체험" : "전일체험");
+    var body = m ? s.slice(m[0].length) : s;
+    var r = body.match(FIELD_RANGE_RE);
+    if(!r) return null;
+    var start = fieldTokIso(r[1], r[2], r[3]), end = fieldTokIso(r[4], r[5], r[6]);
+    if(!start || !end) return null;
+    /* 일수는 속성 → ‘(N일간)’ 문구 순으로 — 없으면 "" 로 두고 fieldDaysOfRec 이 기간으로 셉니다 */
+    var days = (a && Number(a.fieldDays) > 0) ? String(a.fieldDays)
+             : ((/\(\s*([\d.]+)\s*일간/.exec(s) || [])[1] || "");
     var dest = ((/\)\s*·\s*([^()]+)$/.exec(s) || [])[1] || "").trim();
-    return { kind: m[1], start: m[2], end: m[3], days: days, dest: dest };
+    return { kind: kind, start: start, end: end, days: days, dest: dest };
   }
   function fieldSpanOf(a){
     if(!a) return null;
@@ -663,7 +678,13 @@
     if(a && Number(a.fieldDays) > 0) return Number(a.fieldDays);
     var pr = parseFieldRecord(a);
     if(pr && Number(pr.days) > 0) return Number(pr.days);
-    if(a && (a.s === "early" || String(a.sub || "").indexOf("반일") >= 0)) return 0.5;
+    if(a && (a.s === "early" || String(a.sub || "").indexOf("반일") >= 0 || a.fieldKind === "반일체험")) return 0.5;
+    /* r6 — 일수 표기가 없는 옛 기록(fieldDays 없음 · sub 에 ‘(N일간)’ 없음)은 기간의 수업일 수로 */
+    var sp = fieldSpanIsoOf(a, null);
+    if(sp && sp.start && sp.end && sp.end > sp.start){
+      var n = weekdaysBetween(sp.start, sp.end).length;
+      if(n > 0) return n;
+    }
     return 1;
   }
   function fieldIsoOf(v){
@@ -693,13 +714,39 @@
     var sy = m >= 3 ? y : y - 1;
     return { start: sy + "-03-01", end: (sy + 1) + "-02-29" };
   }
-  function calcFieldAccDays(no, refIso, excludeIso){
-    var b = schoolYearBounds(refIso), sum = 0, noN = Number(no);
-    Object.keys(DB.days).forEach(function(k){
-      if(k < b.start || k > b.end || k === excludeIso) return;
+  /* r6 — 같은 기간 기록이 여러 날에 중복 저장돼 있어도 누적은 한 번만 세게 기간 키를 만듭니다 */
+  function fieldSpanKey(a){
+    var sp = fieldSpanIsoOf(a, null);
+    if(!sp || !sp.start || !sp.end) return "";
+    return sp.start + "|" + sp.end;
+  }
+  /* r6 — 기간에서 뺀 날(excludedDates)은 누적에서도 덜어요 */
+  function fieldUsedDays(a){
+    var d = fieldDaysOfRec(a);
+    var ex = (a && Array.isArray(a.excludedDates)) ? a.excludedDates : [];
+    if(!ex.length) return d;
+    var sp = fieldSpanIsoOf(a, null);
+    if(!sp || !sp.start || !sp.end) return d;
+    var cut = 0;
+    ex.forEach(function(k){ if(k >= sp.start && k <= sp.end && isSchoolDayISO(k)) cut++; });
+    if(!cut) return d;
+    return Math.max(0, Math.round((d - cut) * 10) / 10);
+  }
+  function calcFieldAccDays(no, refIso, excludeIso, excludeSpanKey){
+    var b = schoolYearBounds(refIso), sum = 0, noN = Number(no), seenSpan = {};
+    Object.keys(DB.days).sort().forEach(function(k){
+      if(k === excludeIso) return;
       var arr = (DB.days[k] && DB.days[k].attendance) || [];
       arr.forEach(function(a){
-        if(Number(a.no) === noN && bucketOf(a.s, a.sub) === "field") sum += fieldDaysOfRec(a);
+        if(Number(a.no) !== noN || bucketOf(a.s, a.sub) !== "field") return;
+        var sk = fieldSpanKey(a);
+        if(sk){
+          if(sk === excludeSpanKey || seenSpan[sk]) return;
+          var spStart = sk.split("|")[0];
+          if(spStart < b.start || spStart > b.end) return;      /* 기간 기록은 기간 시작일로 학년도를 가려요 */
+          seenSpan[sk] = true;
+        } else if(k < b.start || k > b.end) return;
+        sum += fieldUsedDays(a);
       });
     });
     return Math.round(sum * 10) / 10;
@@ -709,7 +756,7 @@
   function fieldHiTalkText(a, srcIso, no){
     var rec = a || {};
     var sp = fieldSpanIsoOf(rec, srcIso);
-    var days = fieldDaysOfRec(rec);
+    var days = fieldUsedDays(rec);
     var dest = fieldDestOf(rec);
     var sIso = sp.start || srcIso || TODAY_ISO;
     var eIso = sp.end || sIso;
@@ -718,7 +765,8 @@
     period += "(" + fieldDayLabel(days) + "일간)";
     var noN = Number(no != null ? no : rec.no);
     var baseAcc = 0;
-    try{ baseAcc = calcFieldAccDays(noN, sIso, srcIso || sIso); }catch(e){ baseAcc = 0; }
+    /* r6 — 지금 복사하는 이 기록이 다른 날에도 중복 저장돼 있으면 같이 빼요(span 키) */
+    try{ baseAcc = calcFieldAccDays(noN, sIso, srcIso || sIso, fieldSpanKey(rec)); }catch(e){ baseAcc = 0; }
     var acc = Math.round((baseAcc + days) * 10) / 10;
     return [
       "<학교장허가 교외체험학습>",
@@ -1219,7 +1267,8 @@
     for(var i = 0; i < keys.length; i++){
       var arr = (DB.days[keys[i]] && DB.days[keys[i]].attendance) || [];
       for(var j = 0; j < arr.length; j++){
-        if(arr[j] && arr[j].s === "field") return { iso: keys[i], no: Number(arr[j].no), rec: arr[j] };
+        /* r6 — 옛 abs+체험학습·반일체험 기록도 체험학습으로 찾아요 */
+        if(arr[j] && bucketOf(arr[j].s, arr[j].sub) === "field") return { iso: keys[i], no: Number(arr[j].no), rec: arr[j] };
       }
     }
     return null;
@@ -1771,9 +1820,9 @@
     var live = noticeLive();
     var rows = live.map(function(t){ return { id:t.id, title:t.title, cat:t.cat || "안내", desc:noticeDesc(t) }; });
     rows.push({ id:"__field__", title:"체험학습 승인 문구", cat:"출결", desc:"하이톡 승인용" });
-    var le = latestEventRec();
-    var evKind = le ? eventGuideKind(le.rec) : "bereavement";
-    rows.push({ id:"__event__", title: evKind === "marriage" ? "경조사(결혼) 안내" : "경조사(가족상) 안내", cat:"출결", desc:"출석인정결석 안내" });
+    /* r6 — 경조사 안내 문구는 가족상·결혼 둘 다 따로 꺼내 쓸 수 있게 (복사 시 양식 고정) */
+    rows.push({ id:"__event_ber__", title:"경조사(가족상) 안내", cat:"출결", desc:"출석인정결석 안내" });
+    rows.push({ id:"__event_mar__", title:"경조사(결혼) 안내", cat:"출결", desc:"출석인정결석 안내" });
     $("#phCount").textContent = rows.length + "개";
     $("#phList").innerHTML = rows.map(function(r){
       return '<li class="phrase"><button class="ph-main" type="button" data-ph-view="' + esc(r.id) + '"><b>' + esc(r.title) + '</b><span><em class="cat">' + esc(r.cat) + '</em><span class="ph-desc">' + esc(r.desc) + '</span></span></button>' +
@@ -2225,7 +2274,8 @@
     });
   }
   function mergeAttList(local, rem){
-    var out = [], seen = {};
+    var out = [], seen = {}, localByNo = {};
+    (local || []).forEach(function(a){ if(a && Number(a.no)) localByNo[Number(a.no)] = a; });
     (rem || []).forEach(function(a){
       if(!a || !Number(a.no)) return;
       var o = { no:Number(a.no), s:a.s || "att", sub:a.sub || "", reason:a.reason || "" };
@@ -2233,6 +2283,8 @@
       if(a.docs && typeof a.docs === "object") o.docs = clone(a.docs);
       ["fieldKind","fieldStart","fieldEnd","fieldDays","fieldDest"].forEach(function(k){ if(a[k] != null && a[k] !== "") o[k] = a[k]; });
       if(Array.isArray(a.excludedDates) && a.excludedDates.length) o.excludedDates = a.excludedDates.slice();
+      /* r6 — 태블릿 백업에 excludedDates(“이 날만 빼기”)가 빠져 있어도 미니가 가진 건 지키기 */
+      else if(localByNo[Number(a.no)] && Array.isArray(localByNo[Number(a.no)].excludedDates) && localByNo[Number(a.no)].excludedDates.length) o.excludedDates = localByNo[Number(a.no)].excludedDates.slice();
       out.push(o); seen[Number(a.no)] = true;
     });
     (local || []).forEach(function(a){ if(!a || !Number(a.no) || seen[Number(a.no)]) return; out.push(clone(a)); });
@@ -3005,14 +3057,22 @@
       if(cp){
         var id = cp.dataset.phCopy;
         if(id === "__field__"){ var lf = latestFieldRec(); if(!lf){ toast("체험학습 기록을 먼저 등록하면 승인 문구가 만들어져요"); return; } copyFieldHiTalk(lf.iso, lf.no); return; }
-        if(id === "__event__"){ var le = latestEventRec(); if(!le){ toast("경조사 기록을 먼저 등록하면 안내 문구가 만들어져요"); return; } copyEventMsg(le.iso, le.no, eventGuideKind(le.rec)); return; }
+        if(id === "__event__" || id === "__event_ber__" || id === "__event_mar__"){
+          var le = latestEventRec(); if(!le){ toast("경조사 기록을 먼저 등록하면 안내 문구가 만들어져요"); return; }
+          var evk = id === "__event_mar__" ? "marriage" : (id === "__event_ber__" ? "bereavement" : eventGuideKind(le.rec));
+          copyEventMsg(le.iso, le.no, evk); return;
+        }
         copyTemplate(id); return;
       }
       var vw = e.target.closest("[data-ph-view]");
       if(vw){
         var vid = vw.dataset.phView;
         if(vid === "__field__"){ var lf2 = latestFieldRec(); if(!lf2){ toast("체험학습 기록을 먼저 등록하면 승인 문구가 만들어져요"); return; } openFieldMsgSheet([{ no:lf2.no, iso:lf2.iso }]); return; }
-        if(vid === "__event__"){ var le2 = latestEventRec(); if(!le2){ toast("경조사 기록을 먼저 등록하면 안내 문구가 만들어져요"); return; } openEventMsgSheet([{ no:le2.no, iso:le2.iso }], eventGuideKind(le2.rec)); return; }
+        if(vid === "__event__" || vid === "__event_ber__" || vid === "__event_mar__"){
+          var le2 = latestEventRec(); if(!le2){ toast("경조사 기록을 먼저 등록하면 안내 문구가 만들어져요"); return; }
+          var evk2 = vid === "__event_mar__" ? "marriage" : (vid === "__event_ber__" ? "bereavement" : eventGuideKind(le2.rec));
+          openEventMsgSheet([{ no:le2.no, iso:le2.iso }], evk2); return;
+        }
         openPhraseEdit(vid);
       }
     });

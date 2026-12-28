@@ -157,6 +157,12 @@ def unlock(page, pw="1234"):
         page.wait_for_timeout(250)
 
 
+def pin_today(ctx, time_iso="2026-12-28T10:00:00+09:00"):
+    """검증 날짜 고정 — 시스템 날짜가 12-29 이후로 넘어가도 ‘오늘 = 2026-12-28’ 로 같은 결과."""
+    ctx.clock.set_fixed_time(time_iso)
+    return ctx
+
+
 def shot(page, name, scale_down_from_2x=True):
     tmp = os.path.join(SHOTS, "_tmp_" + name)
     page.screenshot(path=tmp)
@@ -188,13 +194,13 @@ def main():
         check("manifest: 아이콘 192/512/maskable", ("192x192", "any") in sizes and ("512x512", "any") in sizes and ("512x512", "maskable") in sizes, sizes)
         for i in mf.get("icons", []):
             check("manifest: 아이콘 파일 " + i["src"], os.path.exists(os.path.join(ROOT, i["src"].split("?")[0].lstrip("./"))))
-            check("manifest: 아이콘 캐시 버스팅 " + i["src"], i["src"].endswith("?v=1.0.0-r5"))
+            check("manifest: 아이콘 캐시 버스팅 " + i["src"], i["src"].endswith("?v=1.0.0-r6"))
         sw = open(os.path.join(ROOT, "sw.js"), encoding="utf-8").read()
-        check("sw.js: 캐시 classlog-mini-v1.0.0-r5", 'var CACHE = "classlog-mini-v1.0.0-r5"' in sw)
+        check("sw.js: 캐시 classlog-mini-v1.0.0-r6", 'var CACHE = "classlog-mini-v1.0.0-r6"' in sw)
         for a in ["./index.html", "./manifest.json", "./css/styles.css", "./css/lock.css", "./js/app.js", "./fonts/busanM.woff2", "./fonts/busanB.woff2", "./icons/icon-180.png", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-512-maskable.png"]:
             check("sw.js 자산 존재 " + a, a in sw and os.path.exists(os.path.join(ROOT, a.lstrip("./"))))
-        for a in ["./css/styles.css?v=1.0.0-r5", "./css/lock.css?v=1.0.0-r5", "./js/app.js?v=1.0.0-r5", "./icons/icon-180.png?v=1.0.0-r5", "./icons/icon-192.png?v=1.0.0-r5", "./icons/icon-512.png?v=1.0.0-r5", "./icons/icon-512-maskable.png?v=1.0.0-r5"]:
-            check("sw.js 캐시 주소 r5 " + a, a in sw)
+        for a in ["./css/styles.css?v=1.0.0-r6", "./css/lock.css?v=1.0.0-r6", "./js/app.js?v=1.0.0-r6", "./icons/icon-180.png?v=1.0.0-r6", "./icons/icon-192.png?v=1.0.0-r6", "./icons/icon-512.png?v=1.0.0-r6", "./icons/icon-512-maskable.png?v=1.0.0-r6"]:
+            check("sw.js 캐시 주소 r6 " + a, a in sw)
         src_img = Image.open(os.path.join(ROOT, "tools", "icon_source_opt2.png")).convert("RGB").resize((512, 512), Image.LANCZOS)
         for nm, sz in [("icon-512.png", 512), ("icon-192.png", 192), ("icon-180.png", 180), ("icon-512-maskable.png", 512)]:
             im = Image.open(os.path.join(ROOT, "icons", nm)).convert("RGB")
@@ -215,14 +221,18 @@ def main():
         check("icon r5: maskable 배경이 판 초록으로 꽉 참(모서리 금테 조각 없음)", all(mp[x, y][1] > mp[x, y][0] for x, y in [(0, 0), (511, 0), (0, 511), (511, 511), (8, 8), (503, 503)]), (mp[0, 0], mp[511, 511]))
         idx = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check("index: manifest 연결", 'href="manifest.json"' in idx)
-        check("index: icon 연결(r5 캐시 버스팅)", 'href="icons/icon-192.png?v=1.0.0-r5"' in idx and 'href="icons/icon-180.png?v=1.0.0-r5"' in idx)
-        check("index: css/js r5 캐시 버스팅", 'href="css/styles.css?v=1.0.0-r5"' in idx and 'href="css/lock.css?v=1.0.0-r5"' in idx and 'src="js/app.js?v=1.0.0-r5"' in idx)
-        check("index: 잠금 화면 상단 로고 = 새 아이콘 이미지", 'id="appLockLogoImg"' in idx and 'src="icons/icon-192.png?v=1.0.0-r5"' in idx and 'id="appLockLogoTile"' not in idx)
+        check("index: icon 연결(r6 캐시 버스팅)", 'href="icons/icon-192.png?v=1.0.0-r6"' in idx and 'href="icons/icon-180.png?v=1.0.0-r6"' in idx)
+        check("index: css/js r6 캐시 버스팅", 'href="css/styles.css?v=1.0.0-r6"' in idx and 'href="css/lock.css?v=1.0.0-r6"' in idx and 'src="js/app.js?v=1.0.0-r6"' in idx)
+        check("index: 잠금 화면 상단 로고 = 새 아이콘 이미지", 'id="appLockLogoImg"' in idx and 'src="icons/icon-192.png?v=1.0.0-r6"' in idx and 'id="appLockLogoTile"' not in idx)
         check("index: 시안 토큰(--bg #FFFCF3 · butter)", "--bg:#FFFCF3" in open(os.path.join(ROOT, "css/styles.css"), encoding="utf-8").read())
+        # r6 — 출결 기록 버튼의 ‘하이톡 내용 바로 입력’ 부제 삭제
+        check("r6: index.html 에 ‘하이톡 내용 바로 입력’ 없음", "하이톡 내용 바로 입력" not in idx and 'class="sub"' not in idx)
+        check("r6: css 에 .btn-att .sub 규칙 없음", ".btn-att .sub" not in open(os.path.join(ROOT, "css/styles.css"), encoding="utf-8").read())
 
         # ---------- B. 412×915 본 검증 ----------
         errs = []
         ctx = b.new_context(viewport={"width": 412, "height": 915}, device_scale_factor=2, locale="ko-KR", timezone_id="Asia/Seoul")
+        pin_today(ctx)
         page = ctx.new_page()
         page.on("console", lambda m: errs.append("console:" + m.text) if m.type == "error" else None)
         page.on("pageerror", lambda e: errs.append("pageerror:" + str(e)))
@@ -233,7 +243,7 @@ def main():
         # 잠금 화면
         check("부팅: 잠금 화면 표시", page.evaluate("!document.getElementById('appLock').hidden"))
         logo = page.evaluate("""(() => { const im = document.getElementById('appLockLogoImg'); if(!im) return null; const r = im.getBoundingClientRect(); return {src: im.currentSrc || im.src, nw: im.naturalWidth, nh: im.naturalHeight, w: Math.round(r.width), h: Math.round(r.height), complete: im.complete}; })()""")
-        check("잠금: 상단 로고 새 아이콘 로드(→icon-192.png?v=1.0.0-r5 · 192px · 42×42 표시)", bool(logo) and logo["src"].endswith("icons/icon-192.png?v=1.0.0-r5") and logo["nw"] == 192 and logo["nh"] == 192 and logo["complete"] and 40 <= logo["w"] <= 44 and 40 <= logo["h"] <= 44, logo)
+        check("잠금: 상단 로고 새 아이콘 로드(→icon-192.png?v=1.0.0-r6 · 192px · 42×42 표시)", bool(logo) and logo["src"].endswith("icons/icon-192.png?v=1.0.0-r6") and logo["nw"] == 192 and logo["nh"] == 192 and logo["complete"] and 40 <= logo["w"] <= 44 and 40 <= logo["h"] <= 44, logo)
         lock_txt = page.evaluate("document.getElementById('appLock').innerText")
         check("잠금: 1004 미노출(보이는 글자)", "1004" not in lock_txt)
         check("잠금: 페이지 HTML에 1004 없음", "1004" not in page.evaluate("document.documentElement.outerHTML"))
@@ -283,6 +293,10 @@ def main():
         check("헤더: 학급 배지/날짜", page.evaluate("document.getElementById('classBadge').textContent === '6학년 3반' && document.getElementById('headDate').textContent === '12월 28일 (월)'"))
 
         # 출결 화면
+        btn_txt = page.evaluate("document.getElementById('btnAttAdd').innerText.replace(/\\s+/g,' ').trim()")
+        check("r6: 출결 기록 버튼에 ‘하이톡 내용 바로 입력’ 부제 사라짐(글자는 출결 기록만)", btn_txt == "＋ 출결 기록 ›" and page.evaluate("document.querySelectorAll('#btnAttAdd .sub').length") == 0, btn_txt)
+        btn_geo = page.evaluate("(() => { const b = document.getElementById('btnAttAdd'); const t = b.querySelector('.t').getBoundingClientRect(); const c = b.querySelector('.chev').getBoundingClientRect(); const r = b.getBoundingClientRect(); return {h: Math.round(r.height), l: Math.round(t.left - r.left), cr: Math.round(r.right - c.right), gap: Math.round(c.left - t.right), ch: Math.round(c.height)}; })()")
+        check("r6: 출결 기록 버튼 레이아웃 정상(높이 51 · 제목 왼쪽 · 화살표 오른쪽 끝 · 사이 여백)", btn_geo["h"] == 51 and btn_geo["l"] <= 16 and btn_geo["cr"] <= 16 and btn_geo["gap"] > 100 and btn_geo["ch"] >= 16, btn_geo)
         nums = page.evaluate("[...document.querySelectorAll('#attNums .num b')].map(b => b.textContent)")
         check("출결: 오늘 요약 5칸", nums == ["1", "1", "0", "2", "1"], nums)
         rows = page.evaluate("[...document.querySelectorAll('#attTodayRows .att-row')].map(li => li.innerText.replace(/\\s+/g,' ').trim())")
@@ -569,7 +583,7 @@ def main():
         # ---------- 조회 · 문구 ----------
         page.click(".bnav-btn[data-go='tools']")
         page.wait_for_timeout(300)
-        check("문구: 목록 3개(기본+상황 2)", page.evaluate("document.getElementById('phCount').textContent") == "3개" and page.evaluate("document.querySelectorAll('#phList .phrase').length") == 3)
+        check("문구: 목록 4개(기본+상황 3 — 체험학습·경조사 가족상·경조사 결혼)", page.evaluate("document.getElementById('phCount').textContent") == "4개" and page.evaluate("document.querySelectorAll('#phList .phrase').length") == 4 and "경조사(가족상) 안내" in page.evaluate("document.getElementById('phList').innerText") and "경조사(결혼) 안내" in page.evaluate("document.getElementById('phList').innerText"))
         check("문구: 학교안전공제회 기본 탑재", page.evaluate("window.__classlogMini.db.noticeTemplates[0].id") == "nt-schoolsafe-claim" and page.evaluate("window.__classlogMini.db.noticeTemplates[0].builtin") is True)
         page.click("#phList [data-ph-copy='nt-schoolsafe-claim']")
         page.wait_for_timeout(200)
@@ -604,9 +618,21 @@ def main():
         page.click("#phList [data-ph-copy='__field__']")
         page.wait_for_timeout(200)
         check("문구: 체험학습 승인 문구(상황 문구) 복사", "<학교장허가 교외체험학습>" in page.evaluate("window.__classlogMini.lastCopied"))
-        page.click("#phList [data-ph-copy='__event__']")
+        page.click("#phList [data-ph-copy='__event_ber__']")
         page.wait_for_timeout(200)
-        check("문구: 경조사 안내(상황 문구) 복사", "<경조사 출석인정결석 안내>" in page.evaluate("window.__classlogMini.lastCopied"))
+        cp_ber = page.evaluate("window.__classlogMini.lastCopied")
+        check("문구: 경조사(가족상) 안내 복사", "<경조사 출석인정결석 안내>" in cp_ber and "사망진단서" in cp_ber and "삼가 고인의 명복을 빕니다." in cp_ber, cp_ber[:120])
+        # r6 — 경조사(결혼) 안내도 조회·문구 목록에서 따로 복사·미리보기 (steering)
+        page.click("#phList [data-ph-copy='__event_mar__']")
+        page.wait_for_timeout(200)
+        cp_mar = page.evaluate("window.__classlogMini.lastCopied")
+        check("문구: 경조사(결혼) 안내 복사(결혼 양식 · 청첩장 · 축하)", "<경조사 출석인정결석 안내>" in cp_mar and "청첩장" in cp_mar and "가족의 경사를 축하합니다." in cp_mar and "사망진단서" not in cp_mar, cp_mar[:160])
+        page.click("#phList [data-ph-view='__event_mar__']")
+        page.wait_for_timeout(250)
+        ev_sheet = page.evaluate("(() => ({open: !document.getElementById('fmSheet').hidden, title: document.getElementById('fmTitle').textContent, pre: (document.querySelector('#fmBody .fm-pre')||{}).textContent || '', on: (document.querySelector('#fmBody [data-evkind].on')||{}).textContent || ''}))()")
+        check("문구: 경조사(결혼) 미리보기 시트(결혼 탭 켜짐 · 청첩장 문구)", ev_sheet["open"] and "결혼" in ev_sheet["title"] and "청첩장" in ev_sheet["pre"] and ev_sheet["on"] == "결혼", ev_sheet)
+        page.click("#fmSheet .sheet-x")
+        page.wait_for_timeout(150)
         page.click("#phList [data-ph-view='__field__']")
         page.wait_for_timeout(200)
         check("문구: 상황 문구 미리보기 시트", page.evaluate("!document.getElementById('fmSheet').hidden && document.querySelector('#fmBody .fm-pre') !== null"))
@@ -621,7 +647,7 @@ def main():
         check("문구: 미리보기 이름 치환", page.evaluate("document.getElementById('phPreview').textContent") == "서아 학부모님께 안내드립니다. 하교 시간이 바뀌어요.")
         page.click("#phFootSave")
         page.wait_for_timeout(250)
-        check("문구: 추가 → 4개", page.evaluate("document.getElementById('phCount').textContent") == "4개" and page.evaluate("window.__classlogMini.db.noticeTemplates.length") == 2)
+        check("문구: 추가 → 5개", page.evaluate("document.getElementById('phCount').textContent") == "5개" and page.evaluate("window.__classlogMini.db.noticeTemplates.length") == 2)
         page.click("#phList .phrase:nth-child(2) [data-ph-view]")
         page.wait_for_timeout(200)
         check("문구: 수정 시트 열림(본문 채워짐)", page.evaluate("document.getElementById('phModalTitle').textContent.includes('수정') && document.getElementById('phBodyIn').value.includes('하교 시간이 바뀌어요')"))
@@ -635,7 +661,7 @@ def main():
         page.wait_for_timeout(200)
         page.click("#cfOk")
         page.wait_for_timeout(250)
-        check("문구: 삭제(deleted 표시)", page.evaluate("document.getElementById('phCount').textContent") == "3개" and page.evaluate("window.__classlogMini.db.noticeTemplates[1].deleted") is True)
+        check("문구: 삭제(deleted 표시)", page.evaluate("document.getElementById('phCount').textContent") == "4개" and page.evaluate("window.__classlogMini.db.noticeTemplates[1].deleted") is True)
         # 학생 빠른 조회
         check("학생 조회: 칩 5 + 하늘 패널", page.evaluate("document.querySelectorAll('#stuChips .schip').length") == 5 and "2번 · 여" in page.evaluate("document.querySelector('#stuPanelWrap .stu-panel').innerText") and "4분기 하교" in page.evaluate("document.querySelector('#stuPanelWrap .stu-panel').innerText"))
         panel = page.evaluate("document.querySelector('#stuPanelWrap .stu-panel').innerText")
@@ -905,6 +931,7 @@ def main():
         # ---------- C. 360×800 소형 폰 ----------
         errs360 = []
         ctx3 = b.new_context(viewport={"width": 360, "height": 800}, device_scale_factor=2, locale="ko-KR", timezone_id="Asia/Seoul")
+        pin_today(ctx3)
         p3 = ctx3.new_page()
         p3.on("console", lambda m: errs360.append("console:" + m.text) if m.type == "error" else None)
         p3.on("pageerror", lambda e: errs360.append("pageerror:" + str(e)))
@@ -973,6 +1000,7 @@ def main():
         # ---------- D. 구글 드라이브 동기화 (가짜 Apps Script) ----------
         errsS = []
         ctx4 = b.new_context(viewport={"width": 412, "height": 915}, device_scale_factor=2, locale="ko-KR", timezone_id="Asia/Seoul")
+        pin_today(ctx4)
         ps = ctx4.new_page()
         ps.on("console", lambda m: errsS.append("console:" + m.text) if m.type == "error" else None)
         ps.on("pageerror", lambda e: errsS.append("pageerror:" + str(e)))
@@ -1081,7 +1109,7 @@ def main():
         check("동기화 후: 태블릿 업무 메모·회의록 데이터 보존(화면에만 안 보임)", sdb["memo"] == "태블릿 업무 메모 한 줄" and "mt1:학년협의회" in sdb["meet"], sdb)
         ps.click(".bnav-btn[data-go='tools']")
         ps.wait_for_timeout(250)
-        check("동기화 후 문구 4개(기본+태블릿+상황2)", ps.evaluate("document.getElementById('phCount').textContent") == "4개" and "태블릿 문구" in ps.evaluate("document.getElementById('phList').innerText"))
+        check("동기화 후 문구 5개(기본+태블릿+상황3)", ps.evaluate("document.getElementById('phCount').textContent") == "5개" and "태블릿 문구" in ps.evaluate("document.getElementById('phList').innerText"))
         check("동기화 후 비번: 음악실", "음악실" in ps.evaluate("document.getElementById('credList').innerText") and "••••••••" in ps.evaluate("document.getElementById('credList').innerText"))
         # 올리기 규약 확인: 할 일 하나 체크 → 배지 대기 → 올리기
         ps.click(".bnav-btn[data-go='todo']")
@@ -1132,6 +1160,7 @@ def main():
         # ---------- E. 서비스 워커 오프라인 ----------
         try:
             ctx5 = b.new_context(viewport={"width": 412, "height": 915}, locale="ko-KR", timezone_id="Asia/Seoul")
+            pin_today(ctx5)
             p5 = ctx5.new_page()
             p5.goto(base + "/index.html", wait_until="networkidle")
             p5.wait_for_timeout(300)
@@ -1139,7 +1168,7 @@ def main():
             reg = p5.evaluate("navigator.serviceWorker.ready.then(r => ({scope: r.scope, active: !!r.active, cache: r.active && r.active.scriptURL}))")
             check("SW: 등록·활성화", bool(reg.get("active")), reg)
             keys = p5.evaluate("caches.keys()")
-            check("SW: 캐시 이름 classlog-mini-v1.0.0-r5", "classlog-mini-v1.0.0-r5" in keys, keys)
+            check("SW: 캐시 이름 classlog-mini-v1.0.0-r6", "classlog-mini-v1.0.0-r6" in keys, keys)
             ctx5.set_offline(True)
             p5.reload(wait_until="domcontentloaded")
             p5.wait_for_timeout(600)
@@ -1153,6 +1182,7 @@ def main():
         # ---------- F. 웹앱 새로고침 (⚙️) ----------
         errsR = []
         ctx6 = b.new_context(viewport={"width": 412, "height": 915}, locale="ko-KR", timezone_id="Asia/Seoul")
+        pin_today(ctx6)
         p6 = ctx6.new_page()
         p6.on("pageerror", lambda e: errsR.append(str(e)))
         p6.goto(base + "/index.html", wait_until="networkidle")
@@ -1169,6 +1199,128 @@ def main():
         check("웹앱 새로고침 뒤 앱 정상(잠금 화면)", p6.evaluate("!document.getElementById('appLock').hidden") and p6.evaluate("typeof window.__classlogMini === 'object'"))
         check("웹앱 새로고침: 오류 0", len(errsR) == 0, errsR)
         ctx6.close()
+
+        # ---------- G. r6 — 체험학습 누적 일수 (옛 기록 · 중복 · 제외한 날 포함) ----------
+        errsG = []
+        ctx7 = b.new_context(viewport={"width": 412, "height": 915}, locale="ko-KR", timezone_id="Asia/Seoul")
+        pin_today(ctx7)
+        p7 = ctx7.new_page()
+        p7.on("console", lambda m: errsG.append("console:" + m.text) if m.type == "error" else None)
+        p7.on("pageerror", lambda e: errsG.append("pageerror:" + str(e)))
+        p7.goto(base + "/index.html", wait_until="load")
+        p7.wait_for_timeout(300)
+
+        def blank_day(att):
+            return {"periods": [], "notices": [], "tasks": [], "memo": "", "strokes": [], "attendance": att,
+                    "journal": "", "pnotes": {}, "work": {"memo": "", "strokes": []}}
+
+        f2 = {"no": 2, "s": "field", "reason": "", "sub": "전일체험 · 26.12.28.~26.12.29. (2일간 · 누적 7일) · 강원도",
+              "fieldKind": "전일체험", "fieldStart": "26.12.28.", "fieldEnd": "26.12.29.", "fieldDays": 2,
+              "fieldDest": "강원도", "docs": {"apply": False, "report": False}}
+        f3 = {"no": 3, "s": "field", "reason": "", "sub": "전일체험 · 26.12.28.~26.12.31. (4일간 · 누적 4일) · 일본",
+              "fieldStart": "26.12.28.", "fieldEnd": "26.12.31.", "fieldDays": 4, "fieldDest": "일본"}
+        f4 = {"no": 4, "s": "field", "reason": "", "sub": "전일체험 · 26.12.28.~26.12.31. (4일간 · 누적 4일) · 중국",
+              "fieldStart": "26.12.28.", "fieldEnd": "26.12.31.", "fieldDays": 4, "fieldDest": "중국",
+              "excludedDates": ["2026-12-30"]}
+        seed = {
+            "v": 2, "mode": "mine", "className": "6학년 5반",
+            "students": [{"no": 2, "name": "김하늘", "gender": ""}, {"no": 3, "name": "박서연", "gender": ""},
+                         {"no": 4, "name": "최민준", "gender": ""}, {"no": 5, "name": "정하율", "gender": ""}],
+            "days": {
+                # 2번 — 이전 3일(접두어 있는 새 형식이지만 field* 속성 없음) + 이전 2일(접두어 없는 옛 v2.3.0 형식 · 속성 없음) = 5일
+                "2026-05-04": blank_day([{"no": 2, "s": "field", "reason": "",
+                                           "sub": "전일체험 · 26.05.04.~26.05.06. (3일간 · 누적 3일) · 제주도"}]),
+                "2026-09-14": blank_day([{"no": 2, "s": "field", "reason": "",
+                                           "sub": "26.09.14.~26.09.15. (2일간 · 누적 5일) · 부산"}]),
+                # 3번 — 같은 기간(12/28~12/31) 기록이 12/27 에도 중복 저장 → 한 번만(4일)
+                "2026-12-27": blank_day([dict(f3)]),
+                # 4번 — 12/28~12/31 4일 중 12/30 ‘이 날만 빼기’ → 3일
+                # 5번 — 이전 3일(접두어 없음·속성 없음) → 위저드 새 2일과 합쳐 5일
+                "2026-06-01": blank_day([{"no": 5, "s": "field", "reason": "",
+                                           "sub": "26.06.01.~26.06.03. (3일간 · 누적 3일) · 대전"}]),
+                "2026-12-28": blank_day([f2, f3, f4]),
+            },
+            "counsel": [], "meetings": [], "noticeTemplates": [],
+            "info": {"school": [], "rooms": [], "roomTable": [], "jeonTable": []},
+            "settings": {"pw": "1234", "pattern": "", "appLock": False, "unlockMode": "both", "lockMin": 5,
+                         "backupMs": 3600000, "lastBackup": 0, "theme": "yellow", "nightMode": False,
+                         "acad": {"days": []}, "freqReasons": {}},
+            "meta": {"appUrl": "", "lastSync": "—", "syncRev": 0},
+        }
+        p7.evaluate("db => localStorage.setItem('classlog-mini.db.v1', JSON.stringify(db))", seed)
+        p7.reload(wait_until="load")
+        p7.wait_for_timeout(500)
+
+        g_rows = p7.evaluate("[...document.querySelectorAll('#attTodayRows .att-row')].map(li => li.innerText.replace(/\\s+/g,' ').trim())")
+        check("r6 누적: 오늘 내역 3명(2·3·4번 12/28 시작)", len(g_rows) == 3 and any("2번 김하늘" in r for r in g_rows) and not any("2026-12-27" in r for r in g_rows), g_rows)
+        # 기존 기록(2번 · 오늘 시작 2일) 승인문구 복사 → 이전 3일 + 이전 2일 + 금회 2일 = 7일
+        p7.click("#attTodayRows .att-row:has-text('김하늘') [data-hitok]")
+        p7.wait_for_timeout(250)
+        cp_g = p7.evaluate("window.__classlogMini.lastCopied")
+        check("r6 누적: 기존 기록 복사 — 이전 3일(속성 없음) + 이전 2일(접두어 없는 옛 형식) + 금회 2일 = 7일",
+              "기간 : 12/28~12/29(2일간)" in cp_g and "금회까지 누적 사용 기간 : 7일" in cp_g, cp_g.split("\n")[:5])
+        # 3번 — 같은 기간이 두 날(12/27·12/28)에 중복 저장돼 있어도 4일
+        cp_dup = p7.evaluate("""() => { const M = window.__classlogMini; const D = M.db;
+            const a = D.days['2026-12-28'].attendance.find(x => x.no === 3);
+            return M.fieldHiTalkText(a, '2026-12-28', 3); }""")
+        check("r6 누적: 같은 기간 중복 저장은 한 번만(4일)", "금회까지 누적 사용 기간 : 4일" in cp_dup, cp_dup.split("\n")[:5])
+        # 4번 — 12/30 제외 → 3일
+        cp_ex = p7.evaluate("""() => { const M = window.__classlogMini; const D = M.db;
+            const a = D.days['2026-12-28'].attendance.find(x => x.no === 4);
+            return M.fieldHiTalkText(a, '2026-12-28', 4); }""")
+        check("r6 누적: 기간에서 뺀 날(excludedDates 12/30)은 누적에서도 빼요 → 4일 중 3일",
+              "기간 : 12/28~12/31(3일간)" in cp_ex and "금회까지 누적 사용 기간 : 3일" in cp_ex, cp_ex.split("\n")[:5])
+        # 5번 — 위저드로 새 체험학습 2일(12/28~12/29) 등록 → 이전 3일 + 금회 2일 = 5일
+        p7.click("#btnAttAdd")
+        p7.wait_for_timeout(200)
+        p7.click("#wzAddStu")
+        p7.wait_for_timeout(150)
+        p7.click("#pickList [data-pick='5']")
+        p7.click("#pickOk")
+        p7.click("#wzStatus [data-s='field']")
+        p7.wait_for_timeout(120)
+        p7.fill("#wzFStart", "2026-12-28")
+        p7.fill("#wzFEnd", "2026-12-29")
+        p7.wait_for_timeout(100)
+        p7.fill("#wzFDest", "국립과학관")
+        p7.click("#wzSave")
+        p7.wait_for_timeout(400)
+        pre_g = p7.evaluate("(document.querySelector('#fmBody .fm-pre') || {}).textContent || ''")
+        check("r6 누적: 새 체험학습(2일) 등록 팝업 — 이전 3일(옛 형식 · 속성 없음) + 금회 2일 = 5일",
+              "기간 : 12/28~12/29(2일간)" in pre_g and "금회까지 누적 사용 기간 : 5일" in pre_g, pre_g.split("\n")[:5])
+        p7.click("#fmBody [data-hitok]")
+        p7.wait_for_timeout(200)
+        cp_new = p7.evaluate("window.__classlogMini.lastCopied")
+        check("r6 누적: 새 기록 팝업 복사도 누적 5일", "금회까지 누적 사용 기간 : 5일" in cp_new and "목적지 : 국립과학관" in cp_new, cp_new.split("\n")[:5])
+        p7.click("#fmSheet .sheet-x")
+        p7.wait_for_timeout(150)
+        # 일수 표기·속성이 모두 없는 기록은 기간의 수업일 수로
+        span_only = p7.evaluate("""() => { const M = window.__classlogMini; const D = M.db;
+            D.days['2026-10-12'] = {periods:[],notices:[],tasks:[],memo:'',strokes:[],attendance:[{no:2, s:'field', reason:'',
+              sub:'전일체험 · 26.10.12.~26.10.14. · 강릉', fieldStart:'26.10.12.', fieldEnd:'26.10.14.'}],journal:'',pnotes:{},work:{memo:'',strokes:[]}};
+            const a = D.days['2026-10-12'].attendance[0];
+            const t = M.fieldHiTalkText(a, '2026-10-12', 2);
+            return t.split('\\n').filter(x => x.includes('기간') || x.includes('누적')); }""")
+        check("r6 누적: 일수 표기 없는 기록은 기간 수업일 수로(10/12~10/14 → 3일간 · 3+2+2+3=10일)",
+              len(span_only) == 2 and "기간 : 10/12~10/14(3일간)" in span_only[0] and "금회까지 누적 사용 기간 : 10일" in span_only[1], span_only)
+        # 전체 보기 복사도 같은 값
+        p7.click("#btnAttAll")
+        p7.wait_for_timeout(350)
+        p7.locator("#attAllList [data-hitok='2026-12-28|2']").first.click()
+        p7.wait_for_timeout(200)
+        check("r6 누적: 전체 보기 승인문구 복사 — 누적 10일", "금회까지 누적 사용 기간 : 10일" in p7.evaluate("window.__classlogMini.lastCopied"), p7.evaluate("window.__classlogMini.lastCopied").split("\n")[:5])
+        p7.click("#attAllSheet .sheet-x")
+        p7.wait_for_timeout(150)
+        # 조회·문구의 체험학습 승인 문구(상황 문구)도 같은 값 — 가장 최근 날(12/28)의 첫 체험학습(2번 김하늘)
+        p7.click(".bnav-btn[data-go='tools']")
+        p7.wait_for_timeout(250)
+        p7.click("#phList [data-ph-copy='__field__']")
+        p7.wait_for_timeout(200)
+        cp_ph = p7.evaluate("window.__classlogMini.lastCopied")
+        check("r6 누적: 조회·문구의 체험학습 승인 문구도 같은 누적(2번 김하늘 · 10일)",
+              "기간 : 12/28~12/29(2일간)" in cp_ph and "금회까지 누적 사용 기간 : 10일" in cp_ph, cp_ph.split("\n")[:5])
+        check("r6 누적: 콘솔/페이지 오류 0", len(errsG) == 0, errsG[:5])
+        ctx7.close()
 
         b.close()
     httpd.shutdown()

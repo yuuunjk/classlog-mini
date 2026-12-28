@@ -132,7 +132,7 @@
    "clipped": [],
    "stage": {
     "ch": 784,
-    "sh": 784
+    "sh": 836
    },
    "navLabels": [
     "👥출결",
@@ -272,7 +272,7 @@
    "clipped": [],
    "stage": {
     "ch": 671,
-    "sh": 765
+    "sh": 817
    },
    "navLabels": [
     "👥출결",
@@ -283,7 +283,7 @@
   }
  },
  "summary": {
-  "pass": 254,
+  "pass": 270,
   "fail": 0,
   "fails": [],
   "notes": []
