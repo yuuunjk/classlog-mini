@@ -1091,13 +1091,18 @@
         var miss = isDocMissing(a);
         acts += '<button class="doc-pill' + (miss ? "" : " ok") + '" type="button" data-doctog="' + esc(src) + '|' + no + '|' + esc(a._date) + '">' + (miss ? "📎 " + docWord(a) + " 미제출" : "✓ " + docWord(a) + " 제출") + '</button>';
       }
-      if(!a._span) acts += '<button class="icon-x" type="button" data-attedit="' + esc(src) + '|' + no + '">✏️ 수정</button>';
-      if(!a._span) acts += '<button class="icon-x" type="button" data-attdel="' + esc(src) + '|' + no + '">✕ 삭제</button>';
+      /* 2026-12-28 r2 — 수정·삭제는 윗줄 오른쪽, 하단 줄에는 서류·문구 버튼만 */
+      var topActs = "";
+      if(!a._span){
+        topActs += '<button class="arow-act" type="button" data-attedit="' + esc(src) + '|' + no + '" title="출결 기록 수정" aria-label="출결 기록 수정">수정</button>';
+        topActs += '<button class="arow-act" type="button" data-attdel="' + esc(src) + '|' + no + '" title="출결 기록 삭제" aria-label="출결 기록 삭제">삭제</button>';
+      }
       return '<li class="arow">' +
         '<div class="arow-top"><span class="att-badge ' + b + '">' + attBadgeChar(a) + '</span>' +
-          '<div class="row-main"><div class="row-l1"><b>' + esc(no + "번 " + nameOf(no)) + '</b><span class="arow-date">' + esc(mdLabel(a._date)) + (a._span ? " ↔" : "") + '</span><span class="row-kind">' + esc(attKindText(a)) + '</span></div>' +
-          '<div class="row-l2">' + esc(attTodayLine2(a, src)) + '</div></div></div>' +
-        '<div class="arow-b">' + acts + '</div>' +
+          '<div class="row-main"><div class="row-l1"><b>' + esc(no + "번 " + nameOf(no)) + '</b><span class="arow-date">' + esc(mdLabel(a._date)) + (a._span ? " ↔" : "") + '</span><span class="row-kind">' + esc(attKindText(a)) + '</span></div></div>' +
+          (topActs ? '<div class="arow-acts">' + topActs + '</div>' : '') + '</div>' +
+        '<div class="row-l2 arow-l2">' + esc(attTodayLine2(a, src)) + '</div>' +
+        (acts ? '<div class="arow-b">' + acts + '</div>' : '') +
       '</li>';
     }).join("");
   }

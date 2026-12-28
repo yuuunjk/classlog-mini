@@ -90,6 +90,63 @@ MEASURE = r"""() => {
           navLabels: [...document.querySelectorAll('.bnav-btn')].map(b => b.textContent.trim())};
 }"""
 
+ALL_SHEET_MEASURE = r"""() => {
+  const rows = [...document.querySelectorAll('#attAllList .arow')];
+  const body = document.querySelector('#attAllSheet .sheet-body');
+  const topEdit = rows.reduce((n, li) => n + li.querySelectorAll('.arow-top [data-attedit]').length, 0);
+  const topDel = rows.reduce((n, li) => n + li.querySelectorAll('.arow-top [data-attdel]').length, 0);
+  const botCount = rows.reduce((n, li) => n + li.querySelectorAll('.arow-b button').length, 0);
+  const badTop = rows.filter(li => {
+    const ed = li.querySelector('[data-attedit]'), dl = li.querySelector('[data-attdel]');
+    if(!ed && !dl) return false;
+    if(!ed || !dl) return true;
+    return !ed.closest('.arow-top .arow-acts') || !dl.closest('.arow-top .arow-acts');
+  }).length;
+  const badBot = rows.filter(li => {
+    const b = li.querySelector('.arow-b');
+    if(!b) return true;
+    const kids = [...b.querySelectorAll('button')];
+    if(!kids.length) return true;
+    return kids.some(x => !x.matches('[data-doctog],[data-hitok],[data-evopen]')) || !!b.querySelector('[data-attedit],[data-attdel]');
+  }).length;
+  const actWrap = rows.filter(li => {
+    const acts = [...li.querySelectorAll('.arow-acts .arow-act')];
+    if(acts.length < 2) return false;
+    const a = acts[0].getBoundingClientRect(), b = acts[acts.length - 1].getBoundingClientRect();
+    return Math.abs(a.top - b.top) > 1;
+  }).length;
+  const botWrap = rows.filter(li => {
+    const kids = [...li.querySelectorAll('.arow-b button')];
+    if(kids.length < 2) return false;
+    const rects = kids.map(x => x.getBoundingClientRect());
+    const diff = Math.max(...rects.map(r => r.top)) - Math.min(...rects.map(r => r.top));
+    const minH = Math.min(...rects.map(r => r.height));
+    return diff > Math.max(6, minH * 0.5);
+  }).length;
+  const botBelowTop = rows.filter(li => li.querySelector('.arow-b').getBoundingClientRect().top < li.querySelector('.arow-top').getBoundingClientRect().bottom - 0.6).length;
+  const actInside = rows.reduce((n, li) => {
+    const r = li.getBoundingClientRect();
+    return n + [...li.querySelectorAll('.arow-acts .arow-act')].filter(el => {
+      const b = el.getBoundingClientRect(); return b.right > r.right + 0.6 || b.left < r.left - 0.6;
+    }).length;
+  }, 0);
+  const over = rows.reduce((n, li) => {
+    const r = li.getBoundingClientRect();
+    return n + [...li.querySelectorAll('*')].filter(el => {
+      const cs = getComputedStyle(el); if(cs.display === 'none' || cs.visibility === 'hidden') return false;
+      if(el.closest('[hidden]')) return false;
+      const b = el.getBoundingClientRect(); if(b.width === 0 && b.height === 0) return false;
+      return b.right > r.right + 0.6 || b.left < r.left - 0.6;
+    }).length;
+  }, 0);
+  const sr = document.querySelector('#attAllSheet .sheet-card').getBoundingClientRect();
+  return {rows: rows.length, topEdit, topDel, botCount, badTop, badBot, actWrap, botWrap, botBelowTop, actInside, over,
+          bodyOver: body.scrollWidth - body.clientWidth,
+          docW: document.documentElement.scrollWidth, innerW: innerWidth,
+          sheetL: Math.round(sr.left), sheetR: Math.round(sr.right),
+          bottomTexts: rows.slice(0, 6).map(li => [...li.querySelectorAll('.arow-b button')].map(x => x.textContent.trim()).join(' / '))};
+}"""
+
 
 def unlock(page, pw="1234"):
     """잠금 화면이 떠 있으면 키패드로 풀기(스텔스 확인은 따로)."""
@@ -132,7 +189,7 @@ def main():
         for i in mf.get("icons", []):
             check("manifest: 아이콘 파일 " + i["src"], os.path.exists(os.path.join(ROOT, i["src"].lstrip("./"))))
         sw = open(os.path.join(ROOT, "sw.js"), encoding="utf-8").read()
-        check("sw.js: 캐시 classlog-mini-v1.0.0-r1", 'var CACHE = "classlog-mini-v1.0.0-r1"' in sw)
+        check("sw.js: 캐시 classlog-mini-v1.0.0-r2", 'var CACHE = "classlog-mini-v1.0.0-r2"' in sw)
         for a in ["./index.html", "./manifest.json", "./css/styles.css", "./css/lock.css", "./js/app.js", "./fonts/busanM.woff2", "./fonts/busanB.woff2", "./icons/icon-192.png", "./icons/icon-512.png"]:
             check("sw.js 자산 존재 " + a, a in sw and os.path.exists(os.path.join(ROOT, a.lstrip("./"))))
         src_img = Image.open(os.path.join(ROOT, "tools", "icon_source_opt2.png")).convert("RGB").resize((512, 512), Image.LANCZOS)
@@ -342,6 +399,24 @@ def main():
         page.wait_for_timeout(250)
         n_all = page.evaluate("document.querySelectorAll('#attAllList .arow').length")
         check("출결 전체 보기: 목록(오늘 포함)", n_all >= 8, n_all)
+        am = page.evaluate(ALL_SHEET_MEASURE)
+        check("412 출결 전체 보기: 수정·삭제는 윗줄 오른쪽 · 하단은 서류·문구만", am["badTop"] == 0 and am["badBot"] == 0 and am["topEdit"] > 0 and am["topDel"] > 0 and am["botCount"] >= am["topEdit"] and am["actWrap"] == 0, am)
+        check("412 출결 전체 보기: 넘침·겹침 0 · 서류·문구 칩 한 줄", am["over"] == 0 and am["actInside"] == 0 and am["botBelowTop"] == 0 and am["botWrap"] == 0 and am["bodyOver"] <= 1 and am["docW"] == 412 and am["sheetL"] >= 0 and am["sheetR"] <= 412, am)
+        shot(page, "classlog_mini_local_att_all_412.png")
+        page.click("#attAllList [data-hitok]")
+        page.wait_for_timeout(200)
+        cp_all = page.evaluate("window.__classlogMini.lastCopied")
+        check("출결 전체 보기: 승인문구 복사 동작", "<학교장허가 교외체험학습>" in cp_all and "목적지 : " in cp_all and "하이클래스" in cp_all, cp_all[:120])
+        page.click("#attAllList [data-evopen]")
+        page.wait_for_timeout(200)
+        cp_ev = page.evaluate("window.__classlogMini.lastCopied")
+        check("출결 전체 보기: 경조사 안내 복사 동작", "<경조사 출석인정결석 안내>" in cp_ev, cp_ev[:120])
+        page.click("#attAllList [data-doctog*='|9|apply']")
+        page.wait_for_timeout(200)
+        ap9 = page.evaluate("window.__classlogMini.db.days['2026-12-28'].attendance.find(a => a.no === 9).docs")
+        check("출결 전체 보기: 신청서 체크 칩 토글", ap9.get("apply") is True and ap9.get("report") is False, ap9)
+        page.click("#attAllList [data-doctog*='|9|apply']")
+        page.wait_for_timeout(150)
         page.click("#attAllSheet [data-attedit]")
         page.wait_for_timeout(250)
         check("출결 전체: 수정하면 위저드 편집 모드", page.evaluate("!document.getElementById('wzSheet').hidden && document.getElementById('wzTitle').textContent.includes('수정') && document.getElementById('wzSave').textContent === '고치기'"))
@@ -811,6 +886,39 @@ def main():
                 shot(p3, "classlog_mini_local_att_360.png", scale_down_from_2x=False)
             if tab == "counsel":
                 shot(p3, "classlog_mini_local_counsel_360.png", scale_down_from_2x=False)
+        # 360에서 출결 전체 보기 레이아웃 · 동작 확인
+        p3.click(".bnav-btn[data-go='att']")
+        p3.wait_for_timeout(250)
+        p3.click("#btnAttAll")
+        p3.wait_for_timeout(250)
+        am3 = p3.evaluate(ALL_SHEET_MEASURE)
+        check("360 출결 전체 보기: 수정·삭제는 윗줄 오른쪽 · 하단은 서류·문구만", am3["badTop"] == 0 and am3["badBot"] == 0 and am3["topEdit"] > 0 and am3["topDel"] > 0 and am3["botCount"] >= am3["topEdit"] and am3["actWrap"] == 0, am3)
+        check("360 출결 전체 보기: 넘침·겹침 0 · 서류·문구 칩 한 줄", am3["over"] == 0 and am3["actInside"] == 0 and am3["botBelowTop"] == 0 and am3["botWrap"] == 0 and am3["bodyOver"] <= 1 and am3["docW"] == 360 and am3["sheetL"] >= 0 and am3["sheetR"] <= 360, am3)
+        shot(p3, "classlog_mini_local_att_all_360.png", scale_down_from_2x=False)
+        p3.click("#attAllList [data-hitok]")
+        p3.wait_for_timeout(200)
+        check("360 출결 전체 보기: 승인문구 복사", "<학교장허가 교외체험학습>" in p3.evaluate("window.__classlogMini.lastCopied"))
+        p3.click("#attAllList [data-doctog*='|2|apply']")
+        p3.wait_for_timeout(200)
+        check("360 출결 전체 보기: 서류 체크 칩 토글", p3.evaluate("window.__classlogMini.db.days['2026-12-28'].attendance.find(a => a.no === 2).docs.apply") is True)
+        p3.click("#attAllList [data-doctog*='|2|apply']")
+        p3.wait_for_timeout(150)
+        p3.click("#attAllList [data-attedit]")
+        p3.wait_for_timeout(250)
+        check("360 출결 전체 보기: 수정 → 위저드 편집 모드", p3.evaluate("!document.getElementById('wzSheet').hidden && document.getElementById('wzTitle').textContent.includes('수정') && document.getElementById('wzSave').textContent === '고치기'"))
+        p3.click("#wzSheet .wz-foot [data-close='wzSheet']")
+        p3.wait_for_timeout(150)
+        p3.click("#btnAttAll")
+        p3.wait_for_timeout(200)
+        cnt0 = p3.evaluate("window.__classlogMini.db.days['2026-12-28'].attendance.length")
+        p3.click("#attAllList [data-attdel]")
+        p3.wait_for_timeout(180)
+        check("360 출결 전체 보기: 삭제 확인창", p3.evaluate("!document.getElementById('confirmSheet').hidden"))
+        p3.click("#cfCancel")
+        p3.wait_for_timeout(150)
+        check("360 출결 전체 보기: 삭제 취소 시 기록 유지", p3.evaluate("window.__classlogMini.db.days['2026-12-28'].attendance.length") == cnt0)
+        p3.click("#attAllSheet .sheet-x")
+        p3.wait_for_timeout(150)
         # 360에서 위저드·설정 시트 넘침 확인
         p3.click(".bnav-btn[data-go='att']")
         p3.click("#btnAttAdd")
@@ -995,7 +1103,7 @@ def main():
             reg = p5.evaluate("navigator.serviceWorker.ready.then(r => ({scope: r.scope, active: !!r.active, cache: r.active && r.active.scriptURL}))")
             check("SW: 등록·활성화", bool(reg.get("active")), reg)
             keys = p5.evaluate("caches.keys()")
-            check("SW: 캐시 이름 classlog-mini-v1.0.0-r1", "classlog-mini-v1.0.0-r1" in keys, keys)
+            check("SW: 캐시 이름 classlog-mini-v1.0.0-r2", "classlog-mini-v1.0.0-r2" in keys, keys)
             ctx5.set_offline(True)
             p5.reload(wait_until="domcontentloaded")
             p5.wait_for_timeout(600)

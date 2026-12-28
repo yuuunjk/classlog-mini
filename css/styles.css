@@ -579,10 +579,14 @@ html[data-theme="night"] .wz-chip.on{color:#F6E3B4}
 .arow{border:1px solid var(--line-soft); background:var(--input-bg); border-radius:13px; padding:9px 10px; display:flex; flex-direction:column; gap:7px; min-width:0}
 .arow-top{display:flex; align-items:center; gap:9px; min-width:0}
 .arow-top .att-badge{width:32px; height:32px; border-radius:10px; font-size:11px}
+.arow-top .row-main{flex:1 1 auto; min-width:0}
+.arow-l2{margin-top:-4px; padding-left:41px}
 .arow-date{font-size:11px; font-weight:700; color:var(--accent-deep); white-space:nowrap}
+.arow-acts{display:flex; align-items:center; gap:4px; flex:0 0 auto}
+.arow-acts .arow-act{border:1px solid var(--line); background:var(--card); color:var(--ink-3); border-radius:8px; padding:5px 7px; font-size:11px; font-weight:700; line-height:1; white-space:nowrap}
+.arow-acts .arow-act[data-attedit]:hover{color:var(--accent-deep); border-color:var(--accent-line)}
+.arow-acts .arow-act[data-attdel]:hover{color:var(--abs-ink); border-color:var(--abs-line)}
 .arow-b{display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:5px}
-.arow-b .icon-x{border:1px solid var(--line); background:var(--card); color:var(--ink-3); border-radius:8px; padding:4px 8px; font-size:11px; font-weight:700}
-.arow-b .icon-x:hover{color:var(--abs-ink); border-color:var(--abs-line)}
 .attall-empty{padding:20px 0; text-align:center; font-size:12px; color:var(--ink-3)}
 
 /* ---------- 안내 문구 편집 ---------- */
