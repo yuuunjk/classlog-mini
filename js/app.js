@@ -1163,6 +1163,122 @@
       (isField ? '<div class="row-acts">' + attOpenAction(a, srcKey, no) + attDocChipsHtml(a, srcKey, no) + '</div>' : '') +
     '</li>';
   }
+  /* ============================================================
+     v1.1.0 r3 — 오늘 한눈에 3줄 요약 배너 (출결 · 서류 · 일정)
+     헤더(날짜·동기화 줄) 아래, 오늘 출결 카드 위. 오늘 데이터에서 그때그때 계산해요.
+     · 출결: 오늘 적용되는 출결(attEntriesForDate — 기간 기록은 수업일마다 펼침)을 종류별로 묶음
+     · 서류: 오늘 출결 중 서류 미제출(isDocMissing 과 같은 규칙)을 학생·서류명으로
+     · 일정: 동기화된 업무·학사 일정(DB.events · cal) 중 오늘 것
+     ============================================================ */
+  function sumNames(names, max){
+    names = (names || []).filter(function(n){ return !!n; });
+    if(names.length <= max) return names.join("·");
+    return names.slice(0, max).join("·") + " 외 " + (names.length - max) + "명";
+  }
+  function summaryAttGroups(entries){
+    var out = [], map = {};
+    (entries || []).forEach(function(a){
+      if(!a) return;
+      var b = bucketOf(a.s, a.sub);
+      if(!b || b === "att") return;
+      var label;
+      if(b === "field") label = "체험학습";
+      else { var sub = singleLine(a.sub || ""); label = sub || (STATUS[b] ? STATUS[b].label : "출결"); }
+      var dot = /^(field|abs|late|early)$/.test(b) ? b : "att";
+      var key = b + "|" + label;
+      if(!map[key]){ map[key] = { label:label, dot:dot, names:[] }; out.push(map[key]); }
+      map[key].names.push(nameOf(Number(a.no)));
+    });
+    return out;
+  }
+  function summaryDocGroups(entries){
+    var order = [], map = {}, total = 0;
+    (entries || []).forEach(function(a){
+      if(!a) return;
+      var b = bucketOf(a.s, a.sub);
+      if(b !== "field" && b !== "abs") return;   /* 지각·조퇴 확인서는 기록용 — 서류 미제출에 세지 않아요 */
+      var d = (a.docs && typeof a.docs === "object") ? a.docs : {};
+      var lacks = [];
+      if(b === "field"){
+        if(!d.apply) lacks.push("신청서");
+        if(!d.report) lacks.push("보고서");
+      } else if(!d.paper || !d.proof || d.proof === "none"){
+        lacks.push("서류");
+      }
+      if(!lacks.length) return;
+      var nm = nameOf(Number(a.no));
+      lacks.forEach(function(lbl){
+        total++;
+        if(!map[lbl]){ map[lbl] = []; order.push(lbl); }
+        if(map[lbl].indexOf(nm) < 0) map[lbl].push(nm);
+      });
+    });
+    return { total:total, groups:order.map(function(lbl){ return { label:lbl, names:map[lbl] }; }) };
+  }
+  function summaryEventsToday(){
+    var out = [], seen = {};
+    function addArr(arr){
+      if(!Array.isArray(arr)) return;
+      arr.forEach(function(e){
+        if(!e || typeof e !== "object") return;
+        var day = String(e.date || e.iso || e.day || e.start || e.startDate || "").slice(0, 10);
+        if(day !== TODAY_ISO) return;
+        var title = singleLine(e.title || e.summary || e.t || e.label || "");
+        if(!title) return;
+        var tm = singleLine(e.time || e.startTime || "");
+        if(!tm && typeof e.start === "string"){
+          var ms = e.start.match(/^\d{4}-\d{2}-\d{2}[T ](\d{1,2}:\d{2})/);
+          if(ms && !e.allDay) tm = ms[1];
+        }
+        var mm = tm.match(/^(\d{1,2}):(\d{2})/);
+        tm = mm ? (pad(Number(mm[1])) + ":" + mm[2]) : "";
+        var key = title + "|" + tm;
+        if(seen[key]) return; seen[key] = true;
+        out.push({ title:title, time:tm });
+      });
+    }
+    addArr(DB.events);
+    if(Array.isArray(DB.cal)) addArr(DB.cal);
+    else if(DB.cal && typeof DB.cal === "object"){ addArr(DB.cal.events); addArr(DB.cal.items); }
+    if(DB.calendar && typeof DB.calendar === "object"){ addArr(DB.calendar.events); addArr(DB.calendar.items); }
+    /* 시간이 있는 일정을 먼저(이른 순), 종일·시간 없는 일정은 뒤에 */
+    out.sort(function(a, b){
+      if(a.time && b.time) return a.time < b.time ? -1 : a.time > b.time ? 1 : 0;
+      if(a.time) return -1;
+      if(b.time) return 1;
+      return 0;
+    });
+    return out;
+  }
+  function renderSummary(){
+    if(!$("#sumBanner")) return;
+    var entries = attEntriesForDate(TODAY_ISO);
+    var attEl = $("#sumAttTxt"), docEl = $("#sumDocTxt"), evEl = $("#sumEvTxt");
+    if(attEl){
+      var groups = summaryAttGroups(entries);
+      if(groups.length){
+        attEl.innerHTML = groups.map(function(g){
+          return '<i class="sum-dot ' + g.dot + '"></i>' + esc(g.label) + ' <b>' + g.names.length + '명</b>(' + esc(sumNames(g.names, 3)) + ')';
+        }).join('<span class="sum-sep">,</span>');
+      } else {
+        var nStu = (DB.students || []).length;
+        attEl.innerHTML = nStu ? ('전원 출석 <b>' + nStu + '명</b>') : '오늘 출결 기록 없음';
+      }
+    }
+    if(docEl){
+      var dg = summaryDocGroups(entries);
+      docEl.innerHTML = dg.total
+        ? ('미제출 <b>' + dg.total + '건</b> (' + dg.groups.map(function(g){ return esc(sumNames(g.names, 3)) + ' ' + esc(g.label); }).join(' · ') + ')')
+        : '모두 제출 완료';
+    }
+    if(evEl){
+      var evs = summaryEventsToday();
+      evEl.innerHTML = evs.length
+        ? ('일정 <b>' + evs.length + '건</b> · ' + evs.map(function(e){ return esc(e.title) + (e.time ? ' ' + esc(e.time) : ''); }).join(' · '))
+        : '오늘 등록된 일정 없음';
+    }
+  }
+
   function renderAtt(){
     var c = attCounts(TODAY_ISO);
     var nums = [["att","출석",c.att],["late","지각",c.late],["early","조퇴",c.early],["abs","결석",c.abs],["field","체험학습",c.field]];
@@ -1185,6 +1301,7 @@
     $("#attMonthStats").innerHTML = [["late","지각",mt.late],["early","조퇴",mt.early],["abs","결석",mt.abs],["field","체험학습",mt.field]].map(function(r){
       return '<div class="mstat ' + r[0] + '"><b>' + r[2] + '</b><span>' + r[1] + '</span></div>';
     }).join("");
+    renderSummary();
   }
 
   /* ---------------- 출결 전체 내역 시트 ---------------- */
@@ -3065,6 +3182,14 @@
     $("#btnSettings").addEventListener("click", function(){ openSettings("theme"); });
 
     /* --- 출결 --- */
+    /* v1.1.0 r3 — 요약 배너의 출결·서류 줄을 누르면 아래 ‘오늘 출결 내역’ 카드로 부드럽게 스크롤 */
+    $$("#sumBanner [data-sum-scroll]").forEach(function(b){
+      b.addEventListener("click", function(){
+        var host = $("#attDailyCard") || $("#attTodayRows");
+        if(!host) return;
+        try{ host.scrollIntoView({ behavior:"smooth", block:"start" }); }catch(e){ host.scrollIntoView(); }
+      });
+    });
     $("#btnAttAdd").addEventListener("click", function(){ openWizard({}); });
     $("#btnAttAll").addEventListener("click", function(){ renderAttAll(); openSheet("attAllSheet"); });
     $("#attTodayRows").addEventListener("click", function(e){

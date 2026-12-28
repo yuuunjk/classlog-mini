@@ -1,5 +1,6 @@
-/* 미니 학급일지 (classlog-mini) service worker — v1.1.0 r1
-   · 오프라인 캐시: classlog-mini-v1.1.0-r2
+/* 미니 학급일지 (classlog-mini) service worker — v1.1.0 r3
+   · 오프라인 캐시: classlog-mini-v1.1.0-r3
+   · r3 — 📋 오늘 한눈에 3줄 요약 배너(헤더 아래 · 오늘 출결 카드 위): 👥 출결(오늘 체험학습·결석·지각·조퇴 인원/이름) · 📄 서류(미제출 건수·학생·서류명) · 🗓️ 일정(오늘 업무·학사 일정) — 오늘 데이터에서 동적으로 계산 · 출결·서류 줄을 누르면 오늘 출결 내역으로 스크롤 · 라벨 50px 칼정렬 · 테마 토큰만 사용(6색·나이트) · ?v=1.1.0-r3
    · r1(v1.1.0) — 📝 할일 날짜 넘기기(‹ 오늘 › · 오늘로) · 상단 동기화 상태 한 줄(드라이브 동기화됨 · 방금 저장 / 동기화 중… / 미연결) · 출결·상담 학생 초성/번호 빠른 찾기 · 상담 4칸 자주 쓰는 상용구 칩 · 화면 버전을 v1.1.0 으로 올림
    · r6 — 🧮 체험학습 누적 일수: 옛 형식·속성 없는 기록(접두어 없는 sub·기간만 있는 기록) 해석 · 기간·속성·문구 모두 없으면 기간 수업일 수 · 중복 기간 한 번만 · 제외한 날 차감 · 복사 시 span 으로 본인 기록 제외 · 출결 기록 버튼의 ‘하이톡 내용 바로 입력’ 부제 삭제 · 조회·문구에 경조사(결혼) 안내 추가
    · r5 — 🎨 앱 아이콘 교체(2안 · 딥 초록 칠판 + 골드 테두리 · icon 4종 · maskable 안전 영역) · 아이콘 주소에 ?v=1.1.0-r2 캐시 버스팅 · 잠금 화면 상단 로고를 새 아이콘 이미지로
@@ -8,13 +9,13 @@
    · r3 — 지각·조퇴 서류 표기 확인서(진단서→확인서 · 확인서 제출/미제출 기록용 체크) · 잠금 화면 3×3 패턴 점 가운데 정렬/판정 반경 보정
    · student/CSV 민감 정보는 앱 localStorage 에만 있고, 여기 캐시에는 정적 파일만 담아요
    · 캐시 정리는 classlog-mini-* 만 (같은 주소의 다른 앱 캐시는 건드리지 않아요) */
-var CACHE = "classlog-mini-v1.1.0-r2";
+var CACHE = "classlog-mini-v1.1.0-r3";
 var ASSETS = [
   "./", "./index.html", "./manifest.json",
-  "./css/styles.css?v=1.1.0-r2", "./css/lock.css?v=1.1.0-r2", "./js/app.js?v=1.1.0-r2",
+  "./css/styles.css?v=1.1.0-r3", "./css/lock.css?v=1.1.0-r3", "./js/app.js?v=1.1.0-r3",
   "./css/styles.css", "./css/lock.css", "./js/app.js",
   "./fonts/busanL.woff2", "./fonts/busanM.woff2", "./fonts/busanB.woff2",
-  "./icons/icon-180.png?v=1.1.0-r2", "./icons/icon-192.png?v=1.1.0-r2", "./icons/icon-512.png?v=1.1.0-r2", "./icons/icon-512-maskable.png?v=1.1.0-r2"
+  "./icons/icon-180.png?v=1.1.0-r3", "./icons/icon-192.png?v=1.1.0-r3", "./icons/icon-512.png?v=1.1.0-r3", "./icons/icon-512-maskable.png?v=1.1.0-r3"
 ];
 
 self.addEventListener("install", function(e){

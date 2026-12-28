@@ -740,3 +740,45 @@ html[data-theme="night"] .csv-fmt{color:#F1E3BF}
   .theme-grid{gap:6px}
   .bnav-btn{font-size:11px}
 }
+
+/* =====================================================================
+   v1.1.0 r3 — 오늘 한눈에 3줄 요약 배너 (sum-)
+   · 헤더(날짜·동기화 줄) 아래, 오늘 출결 카드 위에 조용히 3줄
+   · 색은 테마 토큰만 써서 6색 파스텔·나이트 모드에서도 자연스럽게 따라가요
+   · 좁은 폰 폭에서도 한 줄씩 칼정렬 — 라벨 50px 고정 · 글자 시작선 고정 · 오른쪽 › 고정
+   ===================================================================== */
+.sum-banner{
+  background:linear-gradient(180deg, var(--card) 0%, var(--butter-soft) 100%);
+  border:1px solid var(--line); border-radius:var(--r); box-shadow:0 8px 22px rgba(var(--shadow-rgb),.09);
+  padding:3px 14px; min-width:0;
+}
+.sum-row{
+  display:grid; grid-template-columns:50px minmax(0,1fr) 10px; align-items:center;
+  column-gap:6px; min-height:31px; padding:2px 0; width:100%; min-width:0;
+  border:0; border-top:1px dashed var(--line-soft); border-radius:0; background:transparent;
+  font-family:inherit; font-size:12.5px; font-weight:500; line-height:1.35; color:var(--ink-2);
+  letter-spacing:-.01em; text-align:left; -webkit-tap-highlight-color:transparent; appearance:none; -webkit-appearance:none;
+}
+.sum-row:first-child{border-top:0;}
+.sum-tap{cursor:pointer;}
+.sum-tap:active{background:rgba(var(--shadow-rgb),.05);}
+.sum-tap:focus-visible{outline:2px solid var(--accent-line); outline-offset:-2px; border-radius:9px;}
+.sum-tag{
+  display:inline-flex; align-items:center; gap:4px; min-width:0;
+  font-size:12px; font-weight:700; color:var(--ink); letter-spacing:-.02em; white-space:nowrap;
+}
+.sum-tag .ic{
+  width:18px; height:18px; border-radius:6px; display:grid; place-items:center;
+  font-size:10.5px; line-height:1; background:var(--card); border:1px solid var(--line); flex:0 0 auto;
+}
+.sum-txt{display:block; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.sum-txt b{font-weight:700; color:var(--ink);}
+.sum-dot{width:5px; height:5px; border-radius:50%; display:inline-block; vertical-align:-1px; margin:0 4px 0 0;}
+.sum-dot.field{background:var(--field-dot);}
+.sum-dot.abs{background:var(--abs-dot);}
+.sum-dot.late{background:var(--late-dot);}
+.sum-dot.early{background:var(--early-dot);}
+.sum-dot.att{background:var(--att-dot);}
+.sum-sep{color:var(--ink-4); margin:0 5px 0 -1px;}
+.sum-chev{font-size:13px; line-height:1; color:var(--ink-4); text-align:right;}
+.sum-chev-none{visibility:hidden;}

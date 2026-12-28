@@ -72,6 +72,7 @@ MEASURE = r"""() => {
     const b = el.getBoundingClientRect();
     if (b.width === 0 && b.height === 0) return false;
     if (inScroller(el)) return false;
+    const clipSum = el.closest('.sum-txt'); if (clipSum && el !== clipSum) return false;   /* v1.1.0 r3 — 요약 배너 말줄임(overflow hidden · ellipsis) 안쪽 글자는 잘려 보임 */
     return b.right > pr.right + 0.6 || b.left < pr.left - 0.6;
   }).map(el => ({cls: String(el.className || el.tagName).slice(0, 40), tag: el.tagName,
                  l: Math.round(el.getBoundingClientRect().left), r: Math.round(el.getBoundingClientRect().right)}));
@@ -198,12 +199,12 @@ def main():
         check("manifest: 아이콘 192/512/maskable", ("192x192", "any") in sizes and ("512x512", "any") in sizes and ("512x512", "maskable") in sizes, sizes)
         for i in mf.get("icons", []):
             check("manifest: 아이콘 파일 " + i["src"], os.path.exists(os.path.join(ROOT, i["src"].split("?")[0].lstrip("./"))))
-            check("manifest: 아이콘 캐시 버스팅 " + i["src"], i["src"].endswith("?v=1.1.0-r2"))
+            check("manifest: 아이콘 캐시 버스팅 " + i["src"], i["src"].endswith("?v=1.1.0-r3"))
         sw = open(os.path.join(ROOT, "sw.js"), encoding="utf-8").read()
-        check("sw.js: 캐시 classlog-mini-v1.1.0-r2", 'var CACHE = "classlog-mini-v1.1.0-r2"' in sw)
+        check("sw.js: 캐시 classlog-mini-v1.1.0-r3", 'var CACHE = "classlog-mini-v1.1.0-r3"' in sw)
         for a in ["./index.html", "./manifest.json", "./css/styles.css", "./css/lock.css", "./js/app.js", "./fonts/busanM.woff2", "./fonts/busanB.woff2", "./icons/icon-180.png", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-512-maskable.png"]:
             check("sw.js 자산 존재 " + a, a in sw and os.path.exists(os.path.join(ROOT, a.lstrip("./"))))
-        for a in ["./css/styles.css?v=1.1.0-r2", "./css/lock.css?v=1.1.0-r2", "./js/app.js?v=1.1.0-r2", "./icons/icon-180.png?v=1.1.0-r2", "./icons/icon-192.png?v=1.1.0-r2", "./icons/icon-512.png?v=1.1.0-r2", "./icons/icon-512-maskable.png?v=1.1.0-r2"]:
+        for a in ["./css/styles.css?v=1.1.0-r3", "./css/lock.css?v=1.1.0-r3", "./js/app.js?v=1.1.0-r3", "./icons/icon-180.png?v=1.1.0-r3", "./icons/icon-192.png?v=1.1.0-r3", "./icons/icon-512.png?v=1.1.0-r3", "./icons/icon-512-maskable.png?v=1.1.0-r3"]:
             check("sw.js 캐시 주소 r1 " + a, a in sw)
         src_img = Image.open(os.path.join(ROOT, "tools", "icon_source_opt2.png")).convert("RGB").resize((512, 512), Image.LANCZOS)
         for nm, sz in [("icon-512.png", 512), ("icon-192.png", 192), ("icon-180.png", 180), ("icon-512-maskable.png", 512)]:
@@ -225,9 +226,9 @@ def main():
         check("icon r5: maskable 배경이 판 초록으로 꽉 참(모서리 금테 조각 없음)", all(mp[x, y][1] > mp[x, y][0] for x, y in [(0, 0), (511, 0), (0, 511), (511, 511), (8, 8), (503, 503)]), (mp[0, 0], mp[511, 511]))
         idx = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check("index: manifest 연결", 'href="manifest.json"' in idx)
-        check("index: icon 연결(r1 캐시 버스팅)", 'href="icons/icon-192.png?v=1.1.0-r2"' in idx and 'href="icons/icon-180.png?v=1.1.0-r2"' in idx)
-        check("index: css/js r1 캐시 버스팅", 'href="css/styles.css?v=1.1.0-r2"' in idx and 'href="css/lock.css?v=1.1.0-r2"' in idx and 'src="js/app.js?v=1.1.0-r2"' in idx)
-        check("index: 잠금 화면 상단 로고 = 새 아이콘 이미지", 'id="appLockLogoImg"' in idx and 'src="icons/icon-192.png?v=1.1.0-r2"' in idx and 'id="appLockLogoTile"' not in idx)
+        check("index: icon 연결(r1 캐시 버스팅)", 'href="icons/icon-192.png?v=1.1.0-r3"' in idx and 'href="icons/icon-180.png?v=1.1.0-r3"' in idx)
+        check("index: css/js r1 캐시 버스팅", 'href="css/styles.css?v=1.1.0-r3"' in idx and 'href="css/lock.css?v=1.1.0-r3"' in idx and 'src="js/app.js?v=1.1.0-r3"' in idx)
+        check("index: 잠금 화면 상단 로고 = 새 아이콘 이미지", 'id="appLockLogoImg"' in idx and 'src="icons/icon-192.png?v=1.1.0-r3"' in idx and 'id="appLockLogoTile"' not in idx)
         check("index: 시안 토큰(--bg #FFFCF3 · butter)", "--bg:#FFFCF3" in open(os.path.join(ROOT, "css/styles.css"), encoding="utf-8").read())
         # r6 — 출결 기록 버튼의 ‘하이톡 내용 바로 입력’ 부제 삭제
         check("r6: index.html 에 ‘하이톡 내용 바로 입력’ 없음", "하이톡 내용 바로 입력" not in idx and 'class="sub"' not in idx)
@@ -247,7 +248,7 @@ def main():
         # 잠금 화면
         check("부팅: 잠금 화면 표시", page.evaluate("!document.getElementById('appLock').hidden"))
         logo = page.evaluate("""(() => { const im = document.getElementById('appLockLogoImg'); if(!im) return null; const r = im.getBoundingClientRect(); return {src: im.currentSrc || im.src, nw: im.naturalWidth, nh: im.naturalHeight, w: Math.round(r.width), h: Math.round(r.height), complete: im.complete}; })()""")
-        check("잠금: 상단 로고 새 아이콘 로드(→icon-192.png?v=1.1.0-r2 · 192px · 42×42 표시)", bool(logo) and logo["src"].endswith("icons/icon-192.png?v=1.1.0-r2") and logo["nw"] == 192 and logo["nh"] == 192 and logo["complete"] and 40 <= logo["w"] <= 44 and 40 <= logo["h"] <= 44, logo)
+        check("잠금: 상단 로고 새 아이콘 로드(→icon-192.png?v=1.1.0-r3 · 192px · 42×42 표시)", bool(logo) and logo["src"].endswith("icons/icon-192.png?v=1.1.0-r3") and logo["nw"] == 192 and logo["nh"] == 192 and logo["complete"] and 40 <= logo["w"] <= 44 and 40 <= logo["h"] <= 44, logo)
         lock_txt = page.evaluate("document.getElementById('appLock').innerText")
         check("잠금: 1004 미노출(보이는 글자)", "1004" not in lock_txt)
         check("잠금: 페이지 HTML에 1004 없음", "1004" not in page.evaluate("document.documentElement.outerHTML"))
@@ -1172,7 +1173,7 @@ def main():
             reg = p5.evaluate("navigator.serviceWorker.ready.then(r => ({scope: r.scope, active: !!r.active, cache: r.active && r.active.scriptURL}))")
             check("SW: 등록·활성화", bool(reg.get("active")), reg)
             keys = p5.evaluate("caches.keys()")
-            check("SW: 캐시 이름 classlog-mini-v1.1.0-r2", "classlog-mini-v1.1.0-r2" in keys, keys)
+            check("SW: 캐시 이름 classlog-mini-v1.1.0-r3", "classlog-mini-v1.1.0-r3" in keys, keys)
             ctx5.set_offline(True)
             p5.reload(wait_until="domcontentloaded")
             p5.wait_for_timeout(600)
