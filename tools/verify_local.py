@@ -189,7 +189,7 @@ def main():
         for i in mf.get("icons", []):
             check("manifest: 아이콘 파일 " + i["src"], os.path.exists(os.path.join(ROOT, i["src"].lstrip("./"))))
         sw = open(os.path.join(ROOT, "sw.js"), encoding="utf-8").read()
-        check("sw.js: 캐시 classlog-mini-v1.0.0-r2", 'var CACHE = "classlog-mini-v1.0.0-r2"' in sw)
+        check("sw.js: 캐시 classlog-mini-v1.0.0-r3", 'var CACHE = "classlog-mini-v1.0.0-r3"' in sw)
         for a in ["./index.html", "./manifest.json", "./css/styles.css", "./css/lock.css", "./js/app.js", "./fonts/busanM.woff2", "./fonts/busanB.woff2", "./icons/icon-192.png", "./icons/icon-512.png"]:
             check("sw.js 자산 존재 " + a, a in sw and os.path.exists(os.path.join(ROOT, a.lstrip("./"))))
         src_img = Image.open(os.path.join(ROOT, "tools", "icon_source_opt2.png")).convert("RGB").resize((512, 512), Image.LANCZOS)
@@ -225,6 +225,15 @@ def main():
         page.wait_for_timeout(180)
         check("잠금: 패턴 탭 전환(패턴판 보이고 비번판 숨김)", page.evaluate("!document.getElementById('appLockPatWrap').hidden && document.getElementById('appLockPinWrap').hidden"))
         check("잠금: 패턴 점 실제 표시", page.evaluate("document.querySelector('#appLockPatBox .pat-dot span').getBoundingClientRect().width >= 20"))
+        check("잠금: 패턴 점 가운데 정렬(점 46px · span 중심=점 중심 · flex · place-items center · touch-action none)", page.evaluate("""(() => {
+          const box = document.getElementById('appLockPatBox');
+          const dots = [...box.querySelectorAll('.pat-dot')];
+          const ok = dots.length === 9 && dots.every(d => {
+            const r = d.getBoundingClientRect(), sp = d.querySelector('span').getBoundingClientRect();
+            return Math.abs(r.width - 46) < 0.6 && Math.abs((sp.left + sp.width / 2) - (r.left + r.width / 2)) < 0.6 && Math.abs((sp.top + sp.height / 2) - (r.top + r.height / 2)) < 0.6 && getComputedStyle(d).display === 'flex';
+          });
+          return ok && getComputedStyle(box).touchAction === 'none' && getComputedStyle(box.querySelector('.pat-grid')).placeItems === 'center';
+        })()"""))
         shot(page, "classlog_mini_local_lock_pattern_412.png", scale_down_from_2x=False)
         page.click("#appLockModeTabs [data-mode='pin']")
         page.wait_for_timeout(150)
@@ -262,7 +271,8 @@ def main():
         check("출결: 오늘 내역 4건", len(rows) == 4, rows)
         check("출결: 하늘 체험학습 행", any("2번 하늘" in r and "체험학습" in r and "12/28~12/30 (3일간) · 제주도 가족여행" in r and "승인문구" in r for r in rows), rows)
         check("출결: 민준 경조사 행 + 가족상 안내", any("5번 민준" in r and "경조사 · 조부모상" in r and "출석인정결석" in r and "가족상 안내" in r for r in rows), rows)
-        check("출결: 서아 병지각 + 진단서 제출", any("9번 서아" in r and "병지각 · 병원 진료" in r and "09:10 등교 · 지각 1회" in r and "진단서 제출" in r for r in rows), rows)
+        check("출결: 서아 병지각 + 확인서 제출(r3 · 진단서 아님)", any("9번 서아" in r and "병지각 · 병원 진료" in r and "09:10 등교 · 지각 1회" in r and "✓ 확인서 제출" in r for r in rows), rows)
+        check("출결: 지각·조퇴 내역에 '진단서' 없음", not any("진단서" in r for r in rows), rows)
         check("출결: 지우 병결 + 서류 미제출", any("11번 지우" in r and "병결 · 독감" in r and "서류 미제출" in r for r in rows), rows)
         frow = page.evaluate("[...document.querySelectorAll('#attTodayRows .att-row.has-acts button')].map(b => b.textContent.trim())")
         check("출결: 체험학습 행 = 승인문구 + 신청서·보고서 제출 칩", frow == ["📋 승인문구", "신청서 미제출", "보고서 미제출"], frow)
@@ -787,6 +797,14 @@ def main():
         page.click("#stPatBtn")
         page.wait_for_timeout(300)
         check("패턴 등록 시트 열림", page.evaluate("!document.getElementById('patSheet').hidden"))
+        check("패턴 등록 패드: 점 46px·가운데 정렬", page.evaluate("""(() => {
+          const box = document.getElementById('patBox');
+          const dots = [...box.querySelectorAll('.pat-dot')];
+          return dots.length === 9 && dots.every(d => {
+            const r = d.getBoundingClientRect(), sp = d.querySelector('span').getBoundingClientRect();
+            return Math.abs(r.width - 46) < 0.6 && Math.abs((sp.left + sp.width / 2) - (r.left + r.width / 2)) < 0.6 && Math.abs((sp.top + sp.height / 2) - (r.top + r.height / 2)) < 0.6;
+          }) && getComputedStyle(box).touchAction === 'none';
+        })()"""))
         drag_pat(page, "#patBox", [0, 1, 2, 5])
         check("패턴 등록: 첫 번째 그림 → 확인용 안내", "확인용" in page.evaluate("document.getElementById('patStep').textContent"))
         drag_pat(page, "#patBox", [0, 1, 2, 5])
@@ -1103,7 +1121,7 @@ def main():
             reg = p5.evaluate("navigator.serviceWorker.ready.then(r => ({scope: r.scope, active: !!r.active, cache: r.active && r.active.scriptURL}))")
             check("SW: 등록·활성화", bool(reg.get("active")), reg)
             keys = p5.evaluate("caches.keys()")
-            check("SW: 캐시 이름 classlog-mini-v1.0.0-r2", "classlog-mini-v1.0.0-r2" in keys, keys)
+            check("SW: 캐시 이름 classlog-mini-v1.0.0-r3", "classlog-mini-v1.0.0-r3" in keys, keys)
             ctx5.set_offline(True)
             p5.reload(wait_until="domcontentloaded")
             p5.wait_for_timeout(600)

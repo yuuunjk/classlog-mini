@@ -648,8 +648,16 @@
   function docWord(a){
     var b = bucketOf(a.s, a.sub);
     if(b === "field") return "신청서";
-    if(b === "late" || b === "early") return /병/.test(a.sub || "") ? "진단서" : "확인서";
+    /* 2026-12-28 r3 — 지각·조퇴는 진단서가 아니라 확인서 (병지각·병조퇴도 확인서 · 결석 서류와 구분) */
+    if(b === "late" || b === "early") return "확인서";
     return "서류";
+  }
+  /* 지각·조퇴 확인서는 기록용 체크 — docs.paper 로 제출/미제출을 보여 주고,
+     서류 미제출(isDocMissing)에는 세지 않아요 (학급일지 r24 와 같은 규칙) */
+  function docDone(a){
+    var b = bucketOf(a.s, a.sub);
+    if(b === "late" || b === "early") return !!(a.docs && a.docs.paper);
+    return !isDocMissing(a);
   }
   function fieldDaysOfRec(a){
     if(a && Number(a.fieldDays) > 0) return Number(a.fieldDays);
@@ -1013,8 +1021,8 @@
     var b = bucketOf(a.s, a.sub);
     if(b === "field") return '<button class="hitok-btn" type="button" data-hitok="' + esc(srcKey) + '|' + no + '" title="하이톡 승인 문구 복사">📋 승인문구</button>';
     if(isEventGuide(a)) return '<button class="hitok-btn ev" type="button" data-evopen="' + esc(srcKey) + '|' + no + '" title="경조사 안내 문구 복사">' + eventBtnLabel(a) + '</button>';
-    var miss = isDocMissing(a);
-    return '<button class="doc-pill' + (miss ? "" : " ok") + '" type="button" data-doctog="' + esc(srcKey) + '|' + no + '|' + esc(a._date || srcKey) + '" title="눌러서 서류 제출 여부 바꾸기">' + (miss ? "📎 " + docWord(a) + " 미제출" : "✓ " + docWord(a) + " 제출") + '</button>';
+    var done = docDone(a);
+    return '<button class="doc-pill' + (done ? " ok" : "") + '" type="button" data-doctog="' + esc(srcKey) + '|' + no + '|' + esc(a._date || srcKey) + '" title="눌러서 ' + esc(docWord(a)) + ' 제출 여부 바꾸기">' + (done ? "✓ " + docWord(a) + " 제출" : "📎 " + docWord(a) + " 미제출") + '</button>';
   }
   /* 2026-12-28 — 체험학습 신청서 · 보고서 제출 체크 칩 (학급일지 docs.apply · docs.report 와 같은 구조) */
   function attDocChipsHtml(a, srcKey, no){
@@ -1088,8 +1096,8 @@
       if(b === "field") acts += attDocChipsHtml(a, src, no);
       if(isEventGuide(a)) acts += '<button class="hitok-btn ev" type="button" data-evopen="' + esc(src) + '|' + no + '">' + eventBtnLabel(a) + '</button>';
       if(bucketOf(a.s, a.sub) !== "field" && !isEventGuide(a)){
-        var miss = isDocMissing(a);
-        acts += '<button class="doc-pill' + (miss ? "" : " ok") + '" type="button" data-doctog="' + esc(src) + '|' + no + '|' + esc(a._date) + '">' + (miss ? "📎 " + docWord(a) + " 미제출" : "✓ " + docWord(a) + " 제출") + '</button>';
+        var done = docDone(a);
+        acts += '<button class="doc-pill' + (done ? " ok" : "") + '" type="button" data-doctog="' + esc(src) + '|' + no + '|' + esc(a._date) + '">' + (done ? "✓ " + docWord(a) + " 제출" : "📎 " + docWord(a) + " 미제출") + '</button>';
       }
       /* 2026-12-28 r2 — 수정·삭제는 윗줄 오른쪽, 하단 줄에는 서류·문구 버튼만 */
       var topActs = "";
@@ -1359,10 +1367,10 @@
       what = isDocMissing(raw) ? (docWord(raw) + "를 미제출로 바꿨어요") : (docWord(raw) + " 제출로 표시했어요");
     } else if(b === "late" || b === "early"){
       raw.docs = { paper: !(raw.docs && raw.docs.paper) };
-      what = isDocMissing(raw) ? (docWord(raw) + "를 미제출로 바꿨어요") : (docWord(raw) + " 제출로 표시했어요");
+      what = raw.docs.paper ? (docWord(raw) + " 제출로 표시했어요") : (docWord(raw) + "를 미제출로 바꿨어요");
     } else {
       raw.docs = { paper: !(raw.docs && raw.docs.paper) };
-      what = isDocMissing(raw) ? (docWord(raw) + "를 미제출로 바꿨어요") : (docWord(raw) + " 제출로 표시했어요");
+      what = raw.docs.paper ? (docWord(raw) + " 제출로 표시했어요") : (docWord(raw) + "를 미제출로 바꿨어요");
     }
     save();
     renderAtt();
@@ -2566,7 +2574,7 @@
     var box = $(boxSel), line = $(lineSel);
     if(!box || !line) return;
     var dots = Array.prototype.slice.call(box.querySelectorAll(".pat-dot"));
-    var seq = [], drawing = false;
+    var seq = [], drawing = false, resetTimer = 0;
     function centerOf(idx){
       var br = box.getBoundingClientRect(), dr = dots[idx].getBoundingClientRect();
       if(!br.width || !br.height) return [0, 0];
@@ -2592,7 +2600,9 @@
     }
     function reset(){ seq = []; drawing = false; dots.forEach(function(d){ d.classList.remove("on"); }); line.setAttribute("points", ""); }
     box.addEventListener("pointerdown", function(e){
+      if(e.button != null && e.button !== 0) return;       /* 오른쪽·가운데 버튼은 무시 */
       e.preventDefault();
+      if(resetTimer){ clearTimeout(resetTimer); resetTimer = 0; }   /* 직전 획의 지움 타이머가 새 획을 지우지 않게 */
       try{ box.setPointerCapture(e.pointerId); }catch(_){}
       drawing = true; seq = [];
       var h = hitDot(e.clientX, e.clientY);
@@ -2610,11 +2620,12 @@
       drawing = false;
       var code = seq.join("");
       redraw();
-      setTimeout(reset, 180);
+      resetTimer = setTimeout(function(){ resetTimer = 0; reset(); }, 180);
       if(code.length >= 4) onDone(code);
     }
     box.addEventListener("pointerup", finish);
     box.addEventListener("pointercancel", finish);
+    box.addEventListener("lostpointercapture", function(){ if(drawing) finish(); });
   }
   function onScreen(el){ return !!(el && el.offsetParent !== null); }
   function bindPinKeyboard(pad, inp, onOk, prefix, opts){

@@ -640,8 +640,9 @@ html[data-theme="night"] .csv-fmt{color:#F1E3BF}
   touch-action:none; cursor:pointer; user-select:none; -webkit-user-select:none;
 }
 .confirm-card .pat-box svg.pat-svg{position:absolute; inset:0; width:100%; height:100%; pointer-events:none}
-.confirm-card .pat-box .pat-grid{position:relative; z-index:2; width:100%; height:100%; display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(3,1fr)}
-.confirm-card .pat-box .pat-dot{display:flex; align-items:center; justify-content:center}
+.confirm-card .pat-box .pat-grid{position:relative; z-index:2; width:100%; height:100%; display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(3,1fr); place-items:center}
+/* 2026-12-28 r3 — 점 상자(46px)를 고정하고 가운데 정렬(전에는 78px 칸 전체가 눌림 판정 44px 이 돼 판정이 너무 넓었어요) */
+.confirm-card .pat-box .pat-dot{width:46px; height:46px; border-radius:50%; display:flex; align-items:center; justify-content:center; cursor:pointer}
 .confirm-card .pat-box .pat-dot span{display:block; width:22px; height:22px; border-radius:50%; background:var(--clk-pdot-bg, #FFFDF6); box-shadow:inset 0 0 0 3px var(--clk-pdot-ring, #E6D2A0), 0 3px 6px rgba(120,90,40,.16); pointer-events:none}
 .confirm-card .pat-box .pat-dot.on span{width:30px; height:30px; background:radial-gradient(circle at 35% 30%, var(--clk-dot-on-a, #FCEAA8), var(--clk-dot-on-b, #F5DA7C) 60%, var(--clk-dot-on-c, #DFB852)); box-shadow:inset 0 -2px 0 rgba(120,70,10,.22), 0 4px 10px var(--clk-dot-shadow, rgba(150,110,30,.3))}
 .pat-err{min-height:18px; margin:8px 0 0 !important; font-size:12px !important; font-weight:700 !important; color:var(--abs-ink) !important}
