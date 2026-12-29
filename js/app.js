@@ -550,8 +550,18 @@
     if(s && e && e >= s) return { start: s, end: e };
     return null;
   }
+  /* r4 — 출결 수정으로 여러 날(기간)이 된 결석·지각·조퇴 등: 기간 첫 수업일에 한 건만 저장(start~end·days) */
+  function attPeriodOf(a){
+    if(!a || !a.start || !a.end) return null;
+    var s = String(a.start), e = String(a.end);
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(s) || !/^\d{4}-\d{2}-\d{2}$/.test(e) || e < s) return null;
+    var days = Array.isArray(a.days) ? a.days.filter(function(k){ return /^\d{4}-\d{2}-\d{2}$/.test(String(k || "")); }) : weekdaysBetween(s, e);
+    return { start: s, end: e, days: days };
+  }
   function attSpanOf(a){
     if(a && a.s === "field"){ var f = fieldSpanOf(a); if(f) return f; }
+    var pp = attPeriodOf(a);
+    if(pp) return { start: pp.start, end: pp.end };
     return parseAttRange(a);
   }
   function dayOf(k){ return DB.days[k] || null; }
@@ -660,6 +670,23 @@
     }
     rec.attendance.sort(function(a, b){ return Number(a.no) - Number(b.no); });
     if(!noSave) save();
+  }
+  function setAttPeriod(key, no, period, excludedDates){
+    var rec = dayOf(key); if(!rec || !rec.attendance) return;
+    var it = null;
+    for(var i = 0; i < rec.attendance.length; i++){ if(Number(rec.attendance[i].no) === Number(no)){ it = rec.attendance[i]; break; } }
+    if(!it) return;
+    if(period && period.start && period.end && period.end > period.start){
+      it.start = period.start; it.end = period.end;
+      it.days = (period.days || weekdaysBetween(period.start, period.end)).slice();
+      if(Array.isArray(excludedDates) && excludedDates.length){
+        var ex = excludedDates.filter(function(k){ return k > period.start && k <= period.end; });
+        if(ex.length) it.excludedDates = ex; else delete it.excludedDates;
+      } else delete it.excludedDates;
+    } else {
+      delete it.start; delete it.end; delete it.days;
+      if(!Array.isArray(it.excludedDates) || !it.excludedDates.length) delete it.excludedDates;
+    }
   }
   function setAttDocs(key, no, docs){
     var rec = ensureDay(key);
@@ -874,9 +901,9 @@
     var key = srcKey || TODAY_ISO;
     var start = key, end = key, n = 1, k, guard;
     k = eventStepSchoolDay(key, -1); guard = 0;
-    while(k && guard < 60){ if(!eventSameRun(a, attMap(k).get(Number(no)))) break; start = k; n++; guard++; k = eventStepSchoolDay(k, -1); }
+    while(k && guard < 60){ if(!eventSameRun(a, attEffMap(k).get(Number(no)))) break; start = k; n++; guard++; k = eventStepSchoolDay(k, -1); }
     k = eventStepSchoolDay(key, 1); guard = 0;
-    while(k && guard < 60){ if(!eventSameRun(a, attMap(k).get(Number(no)))) break; end = k; n++; guard++; k = eventStepSchoolDay(k, 1); }
+    while(k && guard < 60){ if(!eventSameRun(a, attEffMap(k).get(Number(no)))) break; end = k; n++; guard++; k = eventStepSchoolDay(k, 1); }
     return { start: start, end: end, days: n };
   }
   function mmddDow(key){ var d = parseISO(key); return (d.getMonth() + 1) + "/" + d.getDate() + "(" + DOW[d.getDay()] + ")"; }
@@ -1119,12 +1146,19 @@
       var p2 = rsp.start === rsp.end ? mdLabel(rsp.start) : (mdLabel(rsp.start) + "~" + mdLabel(rsp.end));
       return p2 + " (" + rsp.days + "일간) · 출석인정결석";
     }
-    if(b === "abs") return mdLabel(srcKey) + " · " + (isDocMissing(a) ? "서류 제출 안내가 필요해요" : "서류 제출됨");
+    var perTxt = attPeriodTxt(a);
+    if(b === "abs") return (perTxt || mdLabel(srcKey)) + " · " + (isDocMissing(a) ? "서류 제출 안내가 필요해요" : "서류 제출됨");
     if(b === "late" || b === "early"){
       var tmTxt = a.time ? (String(a.time) + (b === "late" ? " 등교" : " 하교") + " · ") : "";
-      return tmTxt + STATUS[a.s].label + " 1회";
+      return tmTxt + STATUS[a.s].label + " 1회" + (perTxt ? " · " + perTxt : "");
     }
-    return mdLabel(srcKey);
+    return perTxt || mdLabel(srcKey);
+  }
+  /* r4 — 여러 날(기간) 출결의 기간 문구: 12/28~12/29 (2일간) */
+  function attPeriodTxt(a){
+    var pp = attPeriodOf(a);
+    if(!pp || pp.end <= pp.start) return "";
+    return mdLabel(pp.start) + "~" + mdLabel(pp.end) + " (" + (pp.days ? pp.days.length : weekdaysBetween(pp.start, pp.end).length) + "일간)";
   }
   function attKindText(a){
     var b = bucketOf(a.s, a.sub);
@@ -1464,6 +1498,9 @@
         wz.reason = inChips ? recReason : "";
         wz.reasonCustom = (recReason && !inChips) ? recReason : "";
         if(rec.time) wz.time = rec.time;
+        /* r4 — 기존 여러 날(기간) 기록을 고칠 때도 날짜 범위를 그대로 불러와요 */
+        var pp0 = attPeriodOf(rec);
+        if(pp0 && pp0.end > pp0.start){ wz.multi = true; wz.date = pp0.start; wz.end = pp0.end; }
         if(wz.status === "field"){
           var pr = parseFieldRecord(rec);
           wz.fieldKind = rec.fieldKind || (pr && pr.kind) || "전일체험";
@@ -1481,7 +1518,7 @@
   }
   function wzDates(){
     if(wz.status === "field") return [wz.fStart];
-    if(!wz.editing && wz.multi && wz.end && wz.end >= wz.date) return weekdaysBetween(wz.date, wz.end);
+    if(wz.multi && wz.end && wz.end >= wz.date) return weekdaysBetween(wz.date, wz.end);
     return [wz.date];
   }
   function renderWzStudents(){
@@ -1544,7 +1581,7 @@
       if(document.activeElement !== $("#wzTime")) $("#wzTime").value = wz.time || "";
       if(document.activeElement !== $("#wzDate")) $("#wzDate").value = wz.date;
       if(document.activeElement !== $("#wzEnd")) $("#wzEnd").value = wz.end;
-      $("#wzMultiWrap").hidden = wz.editing;
+      $("#wzMultiWrap").hidden = false;
       $("#wzMulti").checked = !!wz.multi;
       $("#wzEndWrap").hidden = !wz.multi;
       var dates = wzDates();
@@ -1586,13 +1623,32 @@
     var reason = String(wz.reasonCustom || "").trim() || wz.reason || "";
     var dates = wzDates();
     if(!dates.length){ toast("주말·공휴일뿐인 기간이라 등록할 수업일이 없어요."); return; }
-    if(wz.editing) removeAttRaw(wz.origKey, wz.origNo);
+    /* r4 — 여러 날(기간)은 기간 첫 수업일에 한 건(start~end·days)만 저장하고 날짜마다 펼쳐요.
+       수정할 때는 원래 날짜·기간에 남은 기록을 먼저 정리해 중복을 막아요 */
+    var isPeriod = wz.multi && dates.length > 1;
+    var period = isPeriod ? { start: dates[0], end: dates[dates.length - 1], days: dates.slice() } : null;
+    var writeKeys = isPeriod ? [dates[0]] : dates;
+    var keepExcl = null;
+    if(wz.editing){
+      var oldRec = attMap(wz.origKey).get(wz.origNo);
+      if(oldRec && Array.isArray(oldRec.excludedDates) && oldRec.excludedDates.length) keepExcl = oldRec.excludedDates.slice();
+      var kill = {}; kill[wz.origKey] = 1;
+      dates.forEach(function(k){ kill[k] = 1; });
+      if(oldRec){
+        var op = attPeriodOf(oldRec);
+        if(op){ (op.days || weekdaysBetween(op.start, op.end)).forEach(function(k){ kill[k] = 1; }); }
+      }
+      Object.keys(kill).forEach(function(k){ removeAttRaw(k, wz.origNo); });
+    } else if(isPeriod){
+      dates.slice(1).forEach(function(k){ wz.nos.forEach(function(no){ removeAttRaw(k, no); }); });
+    }
     var time = (wz.status === "late" || wz.status === "early") ? String(wz.time || "") : "";
-    dates.forEach(function(key){
+    writeKeys.forEach(function(key){
       wz.nos.forEach(function(no){
         setAttendance(key, no, wz.status, wz.sub, reason, null, true, time);
         if(wz.editing && wz.origDocs) setAttDocs(key, no, wz.origDocs);
         else if(wz.status === "abs") setAttDocs(key, no, { paper:false, proof:"none" });
+        setAttPeriod(key, no, period, period ? keepExcl : null);
       });
     });
     save();
@@ -2551,6 +2607,32 @@
       return false;
     });
   }
+  /* r4 — 다른 기기에서 옛 단일 기록과 기간 기록이 섞여 병합해도 중복이 남지 않게
+     기간 안의 같은 출결(옛 병결 등) 단일 기록을 기간 기록 쪽으로 정리해요 */
+  function dedupeAttPeriods(){
+    var spans = [];
+    Object.keys(DB.days || {}).forEach(function(k){
+      ((DB.days[k] && DB.days[k].attendance) || []).forEach(function(a){
+        if(!a || a.s === "field") return;
+        var pp = attPeriodOf(a);
+        if(pp) spans.push({ no:Number(a.no), src:k, start:pp.start, end:pp.end, s:a.s, sub:a.sub || "" });
+      });
+    });
+    if(!spans.length) return;
+    spans.forEach(function(sp){
+      Object.keys(DB.days || {}).forEach(function(k){
+        if(k === sp.src || k < sp.start || k > sp.end) return;
+        var arr = (DB.days[k] && DB.days[k].attendance) || [];
+        for(var i = arr.length - 1; i >= 0; i--){
+          var b = arr[i];
+          if(!b) continue;
+          if(Number(b.no) !== sp.no) continue;
+          if(attPeriodOf(b)) continue;
+          if(String(b.s || "") === sp.s && String(b.sub || "") === sp.sub) arr.splice(i, 1);
+        }
+      });
+    });
+  }
   function mergeAttList(local, rem){
     var out = [], seen = {}, localByNo = {};
     (local || []).forEach(function(a){ if(a && Number(a.no)) localByNo[Number(a.no)] = a; });
@@ -2563,6 +2645,8 @@
       if(Array.isArray(a.excludedDates) && a.excludedDates.length) o.excludedDates = a.excludedDates.slice();
       /* r6 — 태블릿 백업에 excludedDates(“이 날만 빼기”)가 빠져 있어도 미니가 가진 건 지키기 */
       else if(localByNo[Number(a.no)] && Array.isArray(localByNo[Number(a.no)].excludedDates) && localByNo[Number(a.no)].excludedDates.length) o.excludedDates = localByNo[Number(a.no)].excludedDates.slice();
+      /* r4 — 수정으로 여러 날(기간)이 된 출결의 기간 정보도 보존 */
+      if(a.start && a.end){ o.start = a.start; o.end = a.end; if(Array.isArray(a.days)) o.days = a.days.slice(); }
       out.push(o); seen[Number(a.no)] = true;
     });
     (local || []).forEach(function(a){ if(!a || !Number(a.no) || seen[Number(a.no)]) return; out.push(clone(a)); });
@@ -2731,6 +2815,7 @@
     if(rem.days && typeof rem.days === "object"){
       Object.keys(rem.days).forEach(function(k){ DB.days[k] = mergeDay(DB.days[k] || null, rem.days[k]); });
     }
+    try{ dedupeAttPeriods(); }catch(e){}
     mergeCounsel(rem.counsel, replacing, remoteNewer);
     mergeMeetings(rem.meetings, remoteNewer);
     mergeNoticeTemplates(rem.noticeTemplates, replacing);
@@ -3614,6 +3699,11 @@
     THEMES: THEMES,
     themeDef: themeDef,
     attCounts: attCounts,
+    attEntries: attEntriesForDate,
+    attEffRows: allAttendanceEff,
+    attPeriod: attPeriodOf,
+    mergeAtt: mergeAttList,
+    dedupePeriods: dedupeAttPeriods,
     fieldHiTalkText: fieldHiTalkText,
     eventHiTalkText: eventHiTalkText,
     noticeWithName: noticeWithName,
