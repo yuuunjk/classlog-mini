@@ -273,6 +273,9 @@ html[data-theme="night"] .btn-att{color:#F6E3B4}
 html[data-theme="night"] .hitok-btn{border-color:#3A5470; background:#25374B; color:#9CC4EE}
 .hitok-btn.ev{border-color:#E8D2B0; background:#FFF5E4; color:#855418}
 html[data-theme="night"] .hitok-btn.ev{border-color:#5C5132; background:#3E3620; color:#EBCB7B}
+/* v1.1.0 r5 — 🏥 법정감염병 안내 버튼 */
+.hitok-btn.inf{border-color:#C6E3D0; background:#EEF8F1; color:#226A43}
+html[data-theme="night"] .hitok-btn.inf{border-color:#3A5C48; background:#213A2C; color:#9FE0B8}
 .hitok-btn:active{transform:translateY(1px)}
 .doc-pill{display:inline-flex; align-items:center; border:1px solid var(--abs-line); background:var(--ok-bg); color:var(--abs-ink); border-radius:9px; padding:5px 7px; font-size:11px; font-weight:700; white-space:nowrap}
 .doc-pill.ok{border-color:var(--ok-line); background:var(--ok-bg); color:var(--ok-ink)}

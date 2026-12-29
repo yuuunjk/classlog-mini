@@ -199,12 +199,12 @@ def main():
         check("manifest: 아이콘 192/512/maskable", ("192x192", "any") in sizes and ("512x512", "any") in sizes and ("512x512", "maskable") in sizes, sizes)
         for i in mf.get("icons", []):
             check("manifest: 아이콘 파일 " + i["src"], os.path.exists(os.path.join(ROOT, i["src"].split("?")[0].lstrip("./"))))
-            check("manifest: 아이콘 캐시 버스팅 " + i["src"], i["src"].endswith("?v=1.1.0-r4"))
+            check("manifest: 아이콘 캐시 버스팅 " + i["src"], i["src"].endswith("?v=1.1.0-r5"))
         sw = open(os.path.join(ROOT, "sw.js"), encoding="utf-8").read()
-        check("sw.js: 캐시 classlog-mini-v1.1.0-r4", 'var CACHE = "classlog-mini-v1.1.0-r4"' in sw)
+        check("sw.js: 캐시 classlog-mini-v1.1.0-r5", 'var CACHE = "classlog-mini-v1.1.0-r5"' in sw)
         for a in ["./index.html", "./manifest.json", "./css/styles.css", "./css/lock.css", "./js/app.js", "./fonts/busanM.woff2", "./fonts/busanB.woff2", "./icons/icon-180.png", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-512-maskable.png"]:
             check("sw.js 자산 존재 " + a, a in sw and os.path.exists(os.path.join(ROOT, a.lstrip("./"))))
-        for a in ["./css/styles.css?v=1.1.0-r4", "./css/lock.css?v=1.1.0-r4", "./js/app.js?v=1.1.0-r4", "./icons/icon-180.png?v=1.1.0-r4", "./icons/icon-192.png?v=1.1.0-r4", "./icons/icon-512.png?v=1.1.0-r4", "./icons/icon-512-maskable.png?v=1.1.0-r4"]:
+        for a in ["./css/styles.css?v=1.1.0-r5", "./css/lock.css?v=1.1.0-r5", "./js/app.js?v=1.1.0-r5", "./icons/icon-180.png?v=1.1.0-r5", "./icons/icon-192.png?v=1.1.0-r5", "./icons/icon-512.png?v=1.1.0-r5", "./icons/icon-512-maskable.png?v=1.1.0-r5"]:
             check("sw.js 캐시 주소 r1 " + a, a in sw)
         src_img = Image.open(os.path.join(ROOT, "tools", "icon_source_opt2.png")).convert("RGB").resize((512, 512), Image.LANCZOS)
         for nm, sz in [("icon-512.png", 512), ("icon-192.png", 192), ("icon-180.png", 180), ("icon-512-maskable.png", 512)]:
@@ -226,9 +226,9 @@ def main():
         check("icon r5: maskable 배경이 판 초록으로 꽉 참(모서리 금테 조각 없음)", all(mp[x, y][1] > mp[x, y][0] for x, y in [(0, 0), (511, 0), (0, 511), (511, 511), (8, 8), (503, 503)]), (mp[0, 0], mp[511, 511]))
         idx = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check("index: manifest 연결", 'href="manifest.json"' in idx)
-        check("index: icon 연결(r1 캐시 버스팅)", 'href="icons/icon-192.png?v=1.1.0-r4"' in idx and 'href="icons/icon-180.png?v=1.1.0-r4"' in idx)
-        check("index: css/js r1 캐시 버스팅", 'href="css/styles.css?v=1.1.0-r4"' in idx and 'href="css/lock.css?v=1.1.0-r4"' in idx and 'src="js/app.js?v=1.1.0-r4"' in idx)
-        check("index: 잠금 화면 상단 로고 = 새 아이콘 이미지", 'id="appLockLogoImg"' in idx and 'src="icons/icon-192.png?v=1.1.0-r4"' in idx and 'id="appLockLogoTile"' not in idx)
+        check("index: icon 연결(r1 캐시 버스팅)", 'href="icons/icon-192.png?v=1.1.0-r5"' in idx and 'href="icons/icon-180.png?v=1.1.0-r5"' in idx)
+        check("index: css/js r1 캐시 버스팅", 'href="css/styles.css?v=1.1.0-r5"' in idx and 'href="css/lock.css?v=1.1.0-r5"' in idx and 'src="js/app.js?v=1.1.0-r5"' in idx)
+        check("index: 잠금 화면 상단 로고 = 새 아이콘 이미지", 'id="appLockLogoImg"' in idx and 'src="icons/icon-192.png?v=1.1.0-r5"' in idx and 'id="appLockLogoTile"' not in idx)
         check("index: 시안 토큰(--bg #FFFCF3 · butter)", "--bg:#FFFCF3" in open(os.path.join(ROOT, "css/styles.css"), encoding="utf-8").read())
         # r6 — 출결 기록 버튼의 ‘하이톡 내용 바로 입력’ 부제 삭제
         check("r6: index.html 에 ‘하이톡 내용 바로 입력’ 없음", "하이톡 내용 바로 입력" not in idx and 'class="sub"' not in idx)
@@ -248,7 +248,7 @@ def main():
         # 잠금 화면
         check("부팅: 잠금 화면 표시", page.evaluate("!document.getElementById('appLock').hidden"))
         logo = page.evaluate("""(() => { const im = document.getElementById('appLockLogoImg'); if(!im) return null; const r = im.getBoundingClientRect(); return {src: im.currentSrc || im.src, nw: im.naturalWidth, nh: im.naturalHeight, w: Math.round(r.width), h: Math.round(r.height), complete: im.complete}; })()""")
-        check("잠금: 상단 로고 새 아이콘 로드(→icon-192.png?v=1.1.0-r4 · 192px · 42×42 표시)", bool(logo) and logo["src"].endswith("icons/icon-192.png?v=1.1.0-r4") and logo["nw"] == 192 and logo["nh"] == 192 and logo["complete"] and 40 <= logo["w"] <= 44 and 40 <= logo["h"] <= 44, logo)
+        check("잠금: 상단 로고 새 아이콘 로드(→icon-192.png?v=1.1.0-r5 · 192px · 42×42 표시)", bool(logo) and logo["src"].endswith("icons/icon-192.png?v=1.1.0-r5") and logo["nw"] == 192 and logo["nh"] == 192 and logo["complete"] and 40 <= logo["w"] <= 44 and 40 <= logo["h"] <= 44, logo)
         lock_txt = page.evaluate("document.getElementById('appLock').innerText")
         check("잠금: 1004 미노출(보이는 글자)", "1004" not in lock_txt)
         check("잠금: 페이지 HTML에 1004 없음", "1004" not in page.evaluate("document.documentElement.outerHTML"))
@@ -310,7 +310,7 @@ def main():
         check("출결: 민준 경조사 행 + 가족상 안내", any("5번 민준" in r and "경조사 · 조부모상" in r and "출석인정결석" in r and "가족상 안내" in r for r in rows), rows)
         check("출결: 서아 병지각 + 확인서 제출(r3 · 진단서 아님)", any("9번 서아" in r and "병지각 · 병원 진료" in r and "09:10 등교 · 지각 1회" in r and "✓ 확인서 제출" in r for r in rows), rows)
         check("출결: 지각·조퇴 내역에 '진단서' 없음", not any("진단서" in r for r in rows), rows)
-        check("출결: 지우 병결 + 서류 미제출", any("11번 지우" in r and "병결 · 독감" in r and "서류 미제출" in r for r in rows), rows)
+        check("출결: 지우 질병(옛 병결) + 서류 미제출", any("11번 지우" in r and "질병 · 독감" in r and "서류 미제출" in r for r in rows), rows)
         frow = page.evaluate("[...document.querySelectorAll('#attTodayRows .att-row.has-acts button')].map(b => b.textContent.trim())")
         check("출결: 체험학습 행 = 승인문구 + 신청서·보고서 제출 칩", frow == ["📋 승인문구", "신청서 미제출", "보고서 미제출"], frow)
         month = page.evaluate("[...document.querySelectorAll('#attMonthStats .mstat b')].map(b => b.textContent)")
@@ -588,7 +588,7 @@ def main():
         # ---------- 조회 · 문구 ----------
         page.click(".bnav-btn[data-go='tools']")
         page.wait_for_timeout(300)
-        check("문구: 목록 4개(기본+상황 3 — 체험학습·경조사 가족상·경조사 결혼)", page.evaluate("document.getElementById('phCount').textContent") == "4개" and page.evaluate("document.querySelectorAll('#phList .phrase').length") == 4 and "경조사(가족상) 안내" in page.evaluate("document.getElementById('phList').innerText") and "경조사(결혼) 안내" in page.evaluate("document.getElementById('phList').innerText"))
+        check("문구: 목록 5개(기본+상황 3 — 체험학습·경조사 가족상·경조사 결혼·법정감염병)", page.evaluate("document.getElementById('phCount').textContent") == "5개" and page.evaluate("document.querySelectorAll('#phList .phrase').length") == 5 and "경조사(가족상) 안내" in page.evaluate("document.getElementById('phList').innerText") and "경조사(결혼) 안내" in page.evaluate("document.getElementById('phList').innerText") and "법정감염병 출석인정결석 안내" in page.evaluate("document.getElementById('phList').innerText"))
         check("문구: 학교안전공제회 기본 탑재", page.evaluate("window.__classlogMini.db.noticeTemplates[0].id") == "nt-schoolsafe-claim" and page.evaluate("window.__classlogMini.db.noticeTemplates[0].builtin") is True)
         page.click("#phList [data-ph-copy='nt-schoolsafe-claim']")
         page.wait_for_timeout(200)
@@ -652,7 +652,7 @@ def main():
         check("문구: 미리보기 이름 치환", page.evaluate("document.getElementById('phPreview').textContent") == "서아 학부모님께 안내드립니다. 하교 시간이 바뀌어요.")
         page.click("#phFootSave")
         page.wait_for_timeout(250)
-        check("문구: 추가 → 5개", page.evaluate("document.getElementById('phCount').textContent") == "5개" and page.evaluate("window.__classlogMini.db.noticeTemplates.length") == 2)
+        check("문구: 추가 → 6개", page.evaluate("document.getElementById('phCount').textContent") == "6개" and page.evaluate("window.__classlogMini.db.noticeTemplates.length") == 2)
         page.click("#phList .phrase:nth-child(2) [data-ph-view]")
         page.wait_for_timeout(200)
         check("문구: 수정 시트 열림(본문 채워짐)", page.evaluate("document.getElementById('phModalTitle').textContent.includes('수정') && document.getElementById('phBodyIn').value.includes('하교 시간이 바뀌어요')"))
@@ -666,7 +666,7 @@ def main():
         page.wait_for_timeout(200)
         page.click("#cfOk")
         page.wait_for_timeout(250)
-        check("문구: 삭제(deleted 표시)", page.evaluate("document.getElementById('phCount').textContent") == "4개" and page.evaluate("window.__classlogMini.db.noticeTemplates[1].deleted") is True)
+        check("문구: 삭제(deleted 표시)", page.evaluate("document.getElementById('phCount').textContent") == "5개" and page.evaluate("window.__classlogMini.db.noticeTemplates[1].deleted") is True)
         # 학생 빠른 조회
         check("학생 조회: 칩 5 + 하늘 패널", page.evaluate("document.querySelectorAll('#stuChips .schip').length") == 5 and "2번 · 여" in page.evaluate("document.querySelector('#stuPanelWrap .stu-panel').innerText") and "4분기 하교" in page.evaluate("document.querySelector('#stuPanelWrap .stu-panel').innerText"))
         panel = page.evaluate("document.querySelector('#stuPanelWrap .stu-panel').innerText")
@@ -1103,7 +1103,7 @@ def main():
         ps.wait_for_timeout(200)
         # 화면 반영 확인
         att_rows_s = ps.evaluate("[...document.querySelectorAll('#attTodayRows .att-row')].map(li => li.innerText.replace(/\\s+/g,' ').trim())")
-        check("동기화 후 출결 화면: 박서연 병결", len(att_rows_s) == 1 and "2번 박서연" in att_rows_s[0] and "병결 · 감기" in att_rows_s[0], att_rows_s)
+        check("동기화 후 출결 화면: 박서연 질병(옛 병결 호환)", len(att_rows_s) == 1 and "2번 박서연" in att_rows_s[0] and "질병 · 감기" in att_rows_s[0], att_rows_s)
         ps.click(".bnav-btn[data-go='counsel']")
         ps.wait_for_timeout(250)
         check("동기화 후 상담: 태블릿 상담 카드", "태블릿 상담 경위" in ps.evaluate("document.getElementById('cnRecentList').innerText") and ps.evaluate("document.querySelector('#cnRecentList .rec-item').classList.contains('pin')"))
@@ -1114,7 +1114,7 @@ def main():
         check("동기화 후: 태블릿 업무 메모·회의록 데이터 보존(화면에만 안 보임)", sdb["memo"] == "태블릿 업무 메모 한 줄" and "mt1:학년협의회" in sdb["meet"], sdb)
         ps.click(".bnav-btn[data-go='tools']")
         ps.wait_for_timeout(250)
-        check("동기화 후 문구 5개(기본+태블릿+상황3)", ps.evaluate("document.getElementById('phCount').textContent") == "5개" and "태블릿 문구" in ps.evaluate("document.getElementById('phList').innerText"))
+        check("동기화 후 문구 6개(기본+태블릿+상황3+법정감염병)", ps.evaluate("document.getElementById('phCount').textContent") == "6개" and "태블릿 문구" in ps.evaluate("document.getElementById('phList').innerText"))
         check("동기화 후 비번: 음악실", "음악실" in ps.evaluate("document.getElementById('credList').innerText") and "••••••••" in ps.evaluate("document.getElementById('credList').innerText"))
         # 올리기 규약 확인: 할 일 하나 체크 → 배지 대기 → 올리기
         ps.click(".bnav-btn[data-go='todo']")
@@ -1173,7 +1173,7 @@ def main():
             reg = p5.evaluate("navigator.serviceWorker.ready.then(r => ({scope: r.scope, active: !!r.active, cache: r.active && r.active.scriptURL}))")
             check("SW: 등록·활성화", bool(reg.get("active")), reg)
             keys = p5.evaluate("caches.keys()")
-            check("SW: 캐시 이름 classlog-mini-v1.1.0-r4", "classlog-mini-v1.1.0-r4" in keys, keys)
+            check("SW: 캐시 이름 classlog-mini-v1.1.0-r5", "classlog-mini-v1.1.0-r5" in keys, keys)
             ctx5.set_offline(True)
             p5.reload(wait_until="domcontentloaded")
             p5.wait_for_timeout(600)
